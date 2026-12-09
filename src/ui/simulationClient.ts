@@ -68,6 +68,11 @@ export class SimulationClient {
     this.send({ type: 'select', id })
   }
 
+  /** Scatter a few pellets around (x, y), in world units. */
+  dropFood(x: number, y: number): void {
+    this.send({ type: 'dropFood', x, y })
+  }
+
   send(msg: ToWorker): void {
     this.worker?.postMessage(msg)
   }

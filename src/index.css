@@ -103,6 +103,56 @@ body,
 
 
 /*
+ * The tool palette: floats over the dish's top-left corner (the inspector takes the top-right).
+ * A strip of icon cells like the control bar; the chosen tool is inked in.
+ */
+.tools {
+  grid-column: 1;
+  grid-row: 1;
+  align-self: start;
+  justify-self: start;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  margin: 16px;
+  border: 1px solid var(--edge);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  overflow: hidden; /* the cells' colour follows the rounded corners */
+}
+
+.tool {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  color: var(--fg);
+  background: transparent;
+  border: none;
+  cursor: pointer;
+}
+
+.tool + .tool {
+  border-top: 1px solid var(--edge);
+}
+
+.tool:hover {
+  background: var(--well);
+}
+
+.tool.active {
+  color: var(--surface);
+  background: var(--fg);
+}
+
+.tool:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+/*
  * The control bar sits on the stage, under the dish: dish and controls read as one instrument, and
  * the charts, below the stage's edge, as a separate section. (The wrapper is the row's full width,
  * in the stage colour; the bar is centred in it.)
@@ -281,6 +331,63 @@ input[type='range']:focus-visible {
   padding: 22px 22px;
   color: var(--fg);
   background: var(--bg);
+}
+
+/* The open panel is a column, so the source link can sit at its foot (margin-top: auto). */
+.app > .panel:not(.folded) {
+  display: flex;
+  flex-direction: column;
+}
+
+/* ...whose sections keep their height (and the panel scrolls) rather than being squeezed. */
+.app > .panel:not(.folded) > * {
+  flex-shrink: 0;
+}
+
+/* The link to the code: small and quiet, at the bottom of the panel, above a thin rule. */
+.source-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  align-self: flex-start;
+  margin-top: auto;
+  padding-top: 18px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+  text-decoration: none;
+}
+
+/* In the desktop panel it stays pinned to the bottom-right corner; the settings scroll above it. */
+.app > .panel:not(.folded) .source-link {
+  position: sticky;
+  bottom: 0;
+  align-self: stretch;
+  justify-content: flex-end;
+  margin: auto -22px -22px; /* to the panel's edges: its padding */
+  padding: 10px 22px 12px;
+  border-top: 1px solid var(--line-soft);
+  background: var(--bg);
+}
+
+/* Folded: the mark alone, centred at the foot of the strip. */
+.source-link.compact {
+  justify-content: center;
+  align-self: stretch;
+  margin: 0;
+  padding: 14px 0;
+  color: var(--fg);
+}
+
+.source-link:hover {
+  color: var(--fg);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.source-link:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 /* The name, at the top of the panel, with the fold button beside it. */
@@ -724,8 +831,10 @@ input[type='range']:focus-visible {
   margin-left: 12px;
 }
 
-/* The folded side panel: the whole strip unfolds it; its label runs down the strip. */
+/* The folded side panel: the strip unfolds it (its label runs down it); the GitHub mark at its foot. */
 .panel.folded {
+  display: flex;
+  flex-direction: column;
   padding: 0;
   overflow: hidden;
 }
@@ -736,7 +845,7 @@ input[type='range']:focus-visible {
   align-items: center;
   gap: 14px;
   width: 100%;
-  height: 100%;
+  flex: 1;
   padding: 18px 0;
   font-size: 13px;
   font-weight: 600;
@@ -880,6 +989,26 @@ input[type='range']:focus-visible {
   z-index: 3;
   display: flex;
   gap: 0;
+}
+
+/* On a phone the palette mirrors the floating buttons: top-left, side by side, touch-sized. */
+.app-narrow .tools {
+  position: absolute;
+  top: calc(env(safe-area-inset-top) + 10px);
+  left: calc(env(safe-area-inset-left) + 10px);
+  z-index: 3;
+  flex-direction: row;
+  margin: 0;
+}
+
+.app-narrow .tool {
+  width: 44px;
+  height: 44px;
+}
+
+.app-narrow .tool + .tool {
+  border-top: none;
+  border-left: 1px solid var(--edge);
 }
 
 /* Square ink buttons, joined: play/pause and the menu. */

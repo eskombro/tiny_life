@@ -9,6 +9,7 @@ Live at **[tinylife.esklab.com](https://tinylife.esklab.com)**.
 - A living 2D ecosystem: organisms seek food, manage energy, reproduce and die; food regenerates.
 - Inherited traits (speed, vision, metabolism, reproduction threshold) that mutate across generations.
 - Select any organism to inspect its traits and state.
+- Click an empty spot in the dish to drop a few pellets of food there.
 - Control the simulation: speed, pause, reset, environmental conditions.
 - Predefined scenarios such as famine or food abundance.
 - Population statistics and charts that make evolution visible.

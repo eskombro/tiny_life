@@ -6,6 +6,7 @@ import { drawWorld } from '../render/renderer.ts'
 import { fitWorld, screenToWorld } from '../render/viewport.ts'
 import type { Snapshot } from '../sim/snapshot.ts'
 import type { SimulationClient } from './simulationClient.ts'
+import type { Tool } from './ToolPicker.tsx'
 
 /**
  * React's job here is only to create the <canvas> and to start/stop the drawing loop.
@@ -15,11 +16,18 @@ import type { SimulationClient } from './simulationClient.ts'
  *   1. asks the client for a fresh snapshot (it sends a request only if none is in flight),
  *   2. hands any new snapshot to the playback, and
  *   3. draws the moment the playback chooses: between two snapshots, slightly in the past (D22).
- * Clicking an organism selects it for the inspector; clicking empty space deselects.
+ * What a click does depends on the tool (ToolPicker): `select` picks the organism under it for the
+ * inspector (empty space deselects); `feed` drops a few pellets there, if it's inside the dish.
  * `rotate`: draw the world a quarter turn round (a landscape world on a portrait phone, D25).
  */
-export function SimulationCanvas({ client, rotate = false }: { client: SimulationClient; rotate?: boolean }) {
+export function SimulationCanvas(props: { client: SimulationClient; rotate?: boolean; tool?: Tool }) {
+  const { client, rotate = false, tool = 'select' } = props
   const canvasRef = useRef<HTMLCanvasElement>(null)
+  // Read by the event handlers inside the effect: a ref, so changing tools doesn't restart the loop.
+  const toolRef = useRef(tool)
+  useEffect(() => {
+    toolRef.current = tool
+  }, [tool])
   // Margin around the dish. Turned (a phone held upright), the dish is limited by the screen's narrow
   // width, so every pixel of margin counts; a band above it is still kept for the HUD line, which
   // matters once the menu is open and the dish is limited by height instead.
@@ -47,22 +55,34 @@ export function SimulationCanvas({ client, rotate = false }: { client: Simulatio
     /** What is on screen right now: NOT client.latest, but the blended moment playback chose. */
     let shown: Snapshot | null = null
 
-    /** The id of the organism under the mouse, found in what is on screen (where the user aims). */
-    const organismAt = (event: MouseEvent | PointerEvent): number | null => {
+    /**
+     * What is under the mouse, found in what is on screen (where the user aims): the organism's id,
+     * or null, and the point in world units, if it lies inside the dish.
+     */
+    const pointAt = (event: MouseEvent | PointerEvent) => {
       const snap = shown
-      if (!snap) return null
+      if (!snap) return { id: null, inside: null }
       const viewport = fitWorld(canvas.clientWidth, canvas.clientHeight, snap.width, snap.height, { rotate, padding, headroom })
       const p = screenToWorld(viewport, event.offsetX, event.offsetY)
       const touch = 'pointerType' in event && event.pointerType === 'touch'
-      return findOrganismAt(snap, p.x, p.y, pickRadius(snap, viewport, touch ? PICK_REACH_TOUCH_PX : PICK_REACH_PX))
+      const id = findOrganismAt(snap, p.x, p.y, pickRadius(snap, viewport, touch ? PICK_REACH_TOUCH_PX : PICK_REACH_PX))
+      const inDish = p.x >= 0 && p.x < snap.width && p.y >= 0 && p.y < snap.height
+      return { id, inside: inDish ? p : null }
     }
     // Select on pointerdown, not click: click fires on release, ~100 ms later, by which time a moving
     // organism has drifted away from where the user aimed.
     const onPointerDown = (event: PointerEvent) => {
-      if (event.button === 0) client.select(organismAt(event))
+      if (event.button !== 0) return
+      const { id, inside } = pointAt(event)
+      if (toolRef.current === 'feed') {
+        if (inside) client.dropFood(inside.x, inside.y)
+      } else {
+        client.select(id)
+      }
     }
     const onMove = (event: MouseEvent) => {
-      canvas.style.cursor = organismAt(event) === null ? 'default' : 'pointer'
+      const { id, inside } = pointAt(event)
+      canvas.style.cursor = toolRef.current === 'feed' ? (inside ? 'crosshair' : 'default') : id !== null ? 'pointer' : 'default'
     }
     canvas.addEventListener('pointerdown', onPointerDown)
     canvas.addEventListener('mousemove', onMove)

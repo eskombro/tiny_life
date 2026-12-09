@@ -48,6 +48,8 @@ export type ToWorker =
   | { type: 'setConfig'; config: SimConfig }
   /** Follow one organism (its details come with every snapshot), or stop following (null). */
   | { type: 'select'; id: number | null }
+  /** Scatter a few pellets around a point, in world units (a click on empty dish). */
+  | { type: 'dropFood'; x: number; y: number }
 
 /**
  * The organism being followed. After it dies, `alive` turns false and `details` keep its last state.

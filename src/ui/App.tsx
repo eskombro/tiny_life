@@ -8,7 +8,9 @@ import { Inspector } from './Inspector.tsx'
 import { FloatingButtons, MobileMenu } from './MobileMenu.tsx'
 import { ScenarioPicker } from './ScenarioPicker.tsx'
 import { SimulationCanvas } from './SimulationCanvas.tsx'
+import { SourceLink } from './SourceLink.tsx'
 import { StatsPanel } from './StatsPanel.tsx'
+import { ToolPicker, type Tool } from './ToolPicker.tsx'
 import { randomSeed } from './seed.ts'
 import { SimulationClient } from './simulationClient.ts'
 import { useMediaQuery } from './useMediaQuery.ts'
@@ -56,6 +58,8 @@ export function App() {
   // Desktop: the side panel and the charts fold away to give the dish more room (remembered).
   const [panelFolded, setPanelFolded] = useStoredFlag('tinylife.panelFolded', false)
   const [chartsFolded, setChartsFolded] = useStoredFlag('tinylife.chartsFolded', false)
+  // What a click on the dish does: select an organism, or drop food.
+  const [tool, setTool] = useState<Tool>('select')
 
   useEffect(() => {
     client.start(FIRST_SCENARIO.config, 1)
@@ -82,7 +86,8 @@ export function App() {
   if (narrow) {
     return (
       <main className="app app-narrow">
-        <SimulationCanvas client={client} rotate={portrait} />
+        <SimulationCanvas client={client} rotate={portrait} tool={tool} />
+        {!menuOpen && <ToolPicker tool={tool} onChange={setTool} />}
         {/* Hidden while the menu is open (they'd overlap); the selection itself lives in the client. */}
         {!menuOpen && <Inspector client={client} />}
         <FloatingButtons controls={controls} menuOpen={menuOpen} onToggleMenu={() => setMenuOpen(!menuOpen)} />
@@ -94,7 +99,13 @@ export function App() {
             onClose={closeMenu}
             sections={[
               { id: 'charts', label: 'Charts', content: <StatsPanel client={client} /> },
-              { id: 'scenario', label: 'Scenario', content: <div className="panel">{scenarioPicker}</div> },
+              { id: 'scenario', label: 'Scenario', content: (
+                  <div className="panel">
+                    {scenarioPicker}
+                    <SourceLink />
+                  </div>
+                ),
+              },
               { id: 'environment', label: 'Environment', content: <div className="panel">{environment}</div> },
             ]}
           />
@@ -105,7 +116,8 @@ export function App() {
 
   return (
     <main className={panelFolded ? 'app panel-folded' : 'app'}>
-      <SimulationCanvas client={client} />
+      <SimulationCanvas client={client} tool={tool} />
+      <ToolPicker tool={tool} onChange={setTool} />
       <Inspector client={client} />
       <div className="stage-controls">
         <Controls controls={controls} />
@@ -118,6 +130,7 @@ export function App() {
             <MenuIcon />
             <span aria-hidden="true">Tiny Life</span>
           </button>
+          <SourceLink compact />
         </aside>
       ) : (
         <aside className="panel" aria-label="Scenario and environment">
@@ -129,6 +142,7 @@ export function App() {
           </div>
           {scenarioPicker}
           {environment}
+          <SourceLink />
         </aside>
       )}
     </main>

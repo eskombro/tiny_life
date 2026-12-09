@@ -714,3 +714,19 @@ births were easy to miss.
 **Rejected.** A physical size that grows (young organisms reaching less food): a real change to the
 simulation and to evolution. Possible later, as a deliberate experiment, not as a side effect of a
 visual change.
+
+## D31 — Feeding the dish by hand
+
+A click (or tap) on empty space in the dish drops a small cluster of pellets there (`dropFood` in
+sim/world.ts: 5 pellets within 12 world units, on a sunflower spiral).
+
+- **It's a simulation command, not a drawing trick.** The page sends `dropFood { x, y }` in world
+  units; the worker adds real pellets, which organisms see and eat like any other.
+- **The cluster's turn comes from the world's RNG**, so a drop is part of the run: the same drops at
+  the same ticks give the same run.
+- **Hand-dropped food ignores `maxFood`.** The cap limits what grows on its own; a click that did
+  nothing because the dish happened to be full would look broken.
+- **Organisms still win the click.** A click within reach of an organism selects it (render/picking.ts),
+  so food lands only where nobody is close. Clicking empty space also still deselects.
+- The cursor becomes a crosshair over empty dish, a pointer over organisms, and stays the default
+  arrow in the margin, where clicks drop nothing.

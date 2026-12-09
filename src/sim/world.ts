@@ -236,9 +236,49 @@ function addFood(world: World): void {
   placeFood(world, x, y)
 }
 
+/** One hand-dropped cluster: 2 to 4 pellets, within this distance of the click (world units). */
+export const FOOD_DROP_MIN = 2
+export const FOOD_DROP_MAX = 4
+export const FOOD_DROP_SPREAD = 9
+/** The least distance between two pellets of a cluster: about two pellets' widths, so they never merge. */
+export const FOOD_DROP_GAP = 4
+
+/**
+ * A few pellets scattered around (x, y): the user feeding the dish by hand (the feed tool).
+ *
+ * Each cluster is drawn afresh: how many pellets (2 to 4) and where each lands (anywhere within
+ * FOOD_DROP_SPREAD of the point, at least FOOD_DROP_GAP from the others), so no two clusters have the
+ * same shape. The draws come from the world's RNG, so a drop is part of the run like anything else:
+ * the same drops at the same ticks give the same run.
+ * Hand-dropped food ignores maxFood: the cap limits what grows on its own, not what the user adds.
+ * Pellets are kept inside the world.
+ */
+export function dropFood(world: World, x: number, y: number): Food[] {
+  const { width, height } = world.config
+  const rng = world.rng
+  const count = rng.int(FOOD_DROP_MIN, FOOD_DROP_MAX + 1)
+  const dropped: Food[] = []
+  for (let i = 0; i < count; i++) {
+    // A few tries for a spot far enough from the others; keep the last one if none was (very rare).
+    let px = x
+    let py = y
+    for (let attempt = 0; attempt < 12; attempt++) {
+      // sqrt: uniform over the disc's area, not bunched at its centre.
+      const distance = FOOD_DROP_SPREAD * Math.sqrt(rng.float())
+      const angle = rng.range(0, 2 * Math.PI)
+      // Just inside the far edges: food positions are always < width and < height.
+      px = clamp(x + Math.cos(angle) * distance, 0, width - 1e-6)
+      py = clamp(y + Math.sin(angle) * distance, 0, height - 1e-6)
+      if (dropped.every((f) => Math.hypot(f.x - px, f.y - py) >= FOOD_DROP_GAP)) break
+    }
+    dropped.push(placeFood(world, px, py))
+  }
+  return dropped
+}
+
 /**
  * Put a pellet at an exact position. With removeFood, the ONLY way food changes, so the array and
- * the grid always stay in sync. Public for tests and, later, for the UI (e.g. "click to drop food").
+ * the grid always stay in sync. Public for tests and for dropFood.
  */
 export function placeFood(world: World, x: number, y: number): Food {
   const food: Food = { id: world.nextId++, x, y }

@@ -189,6 +189,20 @@ describe('SimulationHost setConfig', () => {
   })
 })
 
+describe('SimulationHost dropFood', () => {
+  it('adds pellets to the world, seen in the next snapshot', () => {
+    const host = new SimulationHost()
+    host.handle({ type: 'init', config: DEFAULT_CONFIG, seed: 1 })
+    const before = snapshotOf(host).snapshot.foodCount
+    expect(host.handle({ type: 'dropFood', x: 500, y: 350 })).toBeNull()
+    expect(snapshotOf(host).snapshot.foodCount).toBeGreaterThan(before)
+  })
+
+  it('is ignored before the first world exists', () => {
+    expect(new SimulationHost().handle({ type: 'dropFood', x: 1, y: 1 })).toBeNull()
+  })
+})
+
 describe('SimulationHost selection', () => {
   /** A started host, and the id and age of the oldest organism (nobody else shares its age). */
   function hostAndOldest() {
