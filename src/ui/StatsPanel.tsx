@@ -2,7 +2,9 @@ import { useEffect, useMemo, useState } from 'react'
 import { populationChart, traitCharts } from '../render/historyCharts.ts'
 import type { HistoryData } from '../sim/history.ts'
 import type { SimulationClient } from './simulationClient.ts'
+import type { Lens } from '../render/lens.ts'
 import { FoldIcon } from './FoldIcon.tsx'
+import { LensPicker } from './Lens.tsx'
 import { keepFocus } from './keepFocus.ts'
 import { TimeChart } from './TimeChart.tsx'
 
@@ -25,8 +27,14 @@ type View = (typeof VIEWS)[number]['id']
  * Foldable (on desktop): folded, only the tab row stays, the dish takes the room, and the history is
  * no longer fetched (nobody is looking at it).
  */
-export function StatsPanel(props: { client: SimulationClient; folded?: boolean; onToggleFold?: () => void }) {
-  const { client, folded = false, onToggleFold } = props
+export function StatsPanel(props: {
+  client: SimulationClient
+  folded?: boolean
+  onToggleFold?: () => void
+  lens?: Lens
+  onLensChange?: (lens: Lens) => void
+}) {
+  const { client, folded = false, onToggleFold, lens, onLensChange } = props
   const [history, setHistory] = useState<HistoryData | null>(null)
   const [view, setView] = useState<View>('population')
 
@@ -64,9 +72,7 @@ export function StatsPanel(props: { client: SimulationClient; folded?: boolean; 
             {v.label}
           </button>
         ))}
-        {!folded && view === 'traits' && (
-          <span className="stats-note">Line: mean of the living. Shading: ±1 standard deviation. Axes: each trait’s full genetic range.</span>
-        )}
+        {lens && onLensChange && <LensPicker lens={lens} onChange={onLensChange} />}
         {onToggleFold && (
           <button
             type="button"
@@ -81,6 +87,9 @@ export function StatsPanel(props: { client: SimulationClient; folded?: boolean; 
           </button>
         )}
       </div>
+      {!folded && view === 'traits' && (
+        <p className="stats-note">Line: mean of the living. Shading: ±1 standard deviation. Axes: each trait’s full genetic range.</p>
+      )}
       {!folded && !history && <p className="muted">Collecting…</p>}
       {!folded && population && <TimeChart title="Organisms and food" data={population} />}
       {!folded && traits && (

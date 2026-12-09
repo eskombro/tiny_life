@@ -13,7 +13,7 @@ import { FOOD, ORG, type Snapshot } from '../sim/snapshot.ts'
 import { climateOf, tint, toneColor, toneOf } from './climate.ts'
 import { growth } from './growth.ts'
 import { DOT_WIDTH, layoutHud } from './hud.ts'
-import { organismColor } from './organismColor.ts'
+import { lensColor, type Lens } from './lens.ts'
 import { viewportMatrix, type Viewport } from './viewport.ts'
 
 const TAU = Math.PI * 2
@@ -54,6 +54,8 @@ export interface DrawOptions {
   climate?: number
   /** Real time in ms, for little animations (blinks, breathing, tails). Default 0: all at rest. */
   time?: number
+  /** What an organism's colour shows (lens.ts). Default: its family (the hue gene). */
+  lens?: Lens
 }
 
 export function drawWorld(
@@ -63,7 +65,7 @@ export function drawWorld(
   dpr: number,
   options: DrawOptions = {},
 ): void {
-  const { selectedId = null, climate = climateOf(snap.foodFactor), time = 0 } = options
+  const { selectedId = null, climate = climateOf(snap.foodFactor), time = 0, lens = 'family' } = options
   const { width, height } = snap
 
   // 1. The backdrop (the stage, and the dish with its shadow, shade and grain), in raw device pixels.
@@ -86,7 +88,7 @@ export function drawWorld(
   ctx.clip()
   drawFood(ctx, snap, viewport.scale)
   for (let n = 0; n < snap.organismCount; n++) {
-    drawOrganism(ctx, snap.organisms, n * ORG.stride, snap.organismRadius, snap.maxAge, viewport.scale, time)
+    drawOrganism(ctx, snap.organisms, n * ORG.stride, snap.organismRadius, snap.maxAge, viewport.scale, time, lens)
   }
   if (selectedId !== null) drawSelection(ctx, snap, selectedId, viewport.scale)
   ctx.restore()
@@ -250,9 +252,9 @@ function phaseOf(id: number): number {
  *
  *          ___
  *     <···(  o )        the tip is longer for faster organisms, and sways as it swims;
- *          ‾‾‾          the colour comes from the hue gene (organismColor.ts).
+ *          ‾‾‾          the colour comes from the lens (lens.ts): by default, the hue gene.
  *
- * Young organisms are drawn smaller (growth.ts). A starving organism fades. The shape is drawn on an 11-unit design grid (k = one unit), the size it
+ * Young organisms are drawn smaller (growth.ts). A starving organism fades (its eye, under a trait lens). The shape is drawn on an 11-unit design grid (k = one unit), the size it
  * was drawn at in the mockup, then scaled to the body's radius.
  * The sway depends on `time`, real milliseconds: presentation only, like the climate's easing.
  */
@@ -264,6 +266,7 @@ function drawOrganism(
   maxAge: number,
   scale: number,
   time: number,
+  lens: Lens,
 ): void {
   const x = orgs[row + ORG.x]
   const y = orgs[row + ORG.y]
@@ -274,7 +277,11 @@ function drawOrganism(
 
   // "Fullness": energy relative to what it needs to reproduce.
   const fullness = Math.min(1, Math.max(0, orgs[row + ORG.energy] / orgs[row + ORG.reproductionThreshold]))
-  ctx.globalAlpha = 0.3 + 0.7 * fullness
+  // A starving organism fades, but not under a trait lens: there lightness IS the trait, and a faded
+  // fast organism would read as a slow one. The eye dims instead (below).
+  const traitLens = lens !== 'family'
+  const hunger = 0.3 + 0.7 * fullness
+  ctx.globalAlpha = traitLens ? 1 : hunger
 
   // Local coordinates: origin at the centre, +x pointing where it is heading.
   ctx.save()
@@ -290,13 +297,14 @@ function drawOrganism(
   ctx.bezierCurveTo(-11 * k, (9 + sway * 0.3) * k, (tip + 7) * k, (4 + sway * 0.7) * k, tip * k, sway * k)
   ctx.bezierCurveTo((tip + 7) * k, (-4 + sway * 0.7) * k, -11 * k, (-9 + sway * 0.3) * k, -2 * k, -10 * k)
   ctx.bezierCurveTo(6 * k, -11 * k, 13 * k, -8 * k, 13 * k, 0)
-  ctx.fillStyle = organismColor(orgs[row + ORG.hue])
+  ctx.fillStyle = lensColor(lens, orgs, row)
   ctx.fill()
 
   if (r * scale >= MIN_EYE_RADIUS_PX) {
     ctx.beginPath()
     ctx.arc(5 * k, 0, 2.6 * k, 0, TAU)
     ctx.fillStyle = COLORS.eye
+    if (traitLens) ctx.globalAlpha = hunger // a starving organism's eye dims (the body keeps its shade)
     ctx.fill()
   }
 

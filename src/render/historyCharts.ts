@@ -8,6 +8,7 @@ import type { HistoryData } from '../sim/history.ts'
 import { STAT, TRACKED_TRAITS, type StatName, type TrackedTrait } from '../sim/stats.ts'
 import type { ChartBand, ChartData } from './chart.ts'
 import { climateOf } from './climate.ts'
+import { traitColor } from './lens.ts'
 
 /**
  * Series colours, checked with a palette validator against a light surface: both inside the
@@ -106,7 +107,7 @@ export function traitCharts(history: HistoryData): TraitChart[] {
         series: [
           {
             label: 'mean',
-            color: SERIES_COLORS.organisms,
+            color: traitColor(trait), // the trait's own colour, as on the dish under its lens (D33)
             values: mean,
             low: mean.map((m, i) => m - sd[i]),
             high: mean.map((m, i) => m + sd[i]),

@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useState } from 'react'
+import { isLens, type Lens } from '../render/lens.ts'
 import type { SimConfig } from '../sim/config.ts'
 import { SCENARIOS, findScenario } from '../sim/scenarios.ts'
 import { Controls } from './Controls.tsx'
 import { EnvironmentPanel } from './EnvironmentPanel.tsx'
 import { CloseIcon, MenuIcon } from './icons.tsx'
 import { Inspector } from './Inspector.tsx'
+import { LensLegend } from './Lens.tsx'
 import { FloatingButtons, MobileMenu } from './MobileMenu.tsx'
 import { ScenarioPicker } from './ScenarioPicker.tsx'
 import { SimulationCanvas } from './SimulationCanvas.tsx'
@@ -13,8 +15,10 @@ import { StatsPanel } from './StatsPanel.tsx'
 import { ToolPicker, type Tool } from './ToolPicker.tsx'
 import { randomSeed } from './seed.ts'
 import { SimulationClient } from './simulationClient.ts'
+import { useLensShortcut } from './useLensShortcut.ts'
 import { useMediaQuery } from './useMediaQuery.ts'
 import { useSimControls } from './useSimControls.ts'
+import { useStoredChoice } from './useStoredChoice.ts'
 import { useStoredFlag } from './useStoredFlag.ts'
 
 const FIRST_SCENARIO = SCENARIOS[0]
@@ -57,9 +61,12 @@ export function App() {
   const closeMenu = useCallback(() => setMenuOpen(false), [])
   // Desktop: the side panel and the charts fold away to give the dish more room (remembered).
   const [panelFolded, setPanelFolded] = useStoredFlag('tinylife.panelFolded', false)
-  const [chartsFolded, setChartsFolded] = useStoredFlag('tinylife.chartsFolded', false)
+  const [chartsFolded, setChartsFolded] = useStoredFlag('tinylife.chartsFolded', true)
   // What a click on the dish does: select an organism, or drop food.
   const [tool, setTool] = useState<Tool>('select')
+  // What an organism's colour shows: its family, or one trait (D33). Remembered.
+  const [lens, setLens] = useStoredChoice<Lens>('tinylife.lens', 'family', isLens)
+  useLensShortcut(lens, setLens)
 
   useEffect(() => {
     client.start(FIRST_SCENARIO.config, 1)
@@ -86,10 +93,11 @@ export function App() {
   if (narrow) {
     return (
       <main className="app app-narrow">
-        <SimulationCanvas client={client} rotate={portrait} tool={tool} />
+        <SimulationCanvas client={client} rotate={portrait} tool={tool} lens={lens} />
         {!menuOpen && <ToolPicker tool={tool} onChange={setTool} />}
+        {!menuOpen && <LensLegend client={client} lens={lens} />}
         {/* Hidden while the menu is open (they'd overlap); the selection itself lives in the client. */}
-        {!menuOpen && <Inspector client={client} />}
+        {!menuOpen && <Inspector client={client} lens={lens} />}
         <FloatingButtons controls={controls} menuOpen={menuOpen} onToggleMenu={() => setMenuOpen(!menuOpen)} />
         {menuOpen && (
           <MobileMenu
@@ -98,7 +106,7 @@ export function App() {
             onSelect={setMenuSection}
             onClose={closeMenu}
             sections={[
-              { id: 'charts', label: 'Charts', content: <StatsPanel client={client} /> },
+              { id: 'charts', label: 'Charts', content: <StatsPanel client={client} lens={lens} onLensChange={setLens} /> },
               { id: 'scenario', label: 'Scenario', content: (
                   <div className="panel">
                     {scenarioPicker}
@@ -116,13 +124,14 @@ export function App() {
 
   return (
     <main className={panelFolded ? 'app panel-folded' : 'app'}>
-      <SimulationCanvas client={client} tool={tool} />
+      <SimulationCanvas client={client} tool={tool} lens={lens} />
       <ToolPicker tool={tool} onChange={setTool} />
-      <Inspector client={client} />
+      <LensLegend client={client} lens={lens} />
+      <Inspector client={client} lens={lens} />
       <div className="stage-controls">
         <Controls controls={controls} />
       </div>
-      <StatsPanel client={client} folded={chartsFolded} onToggleFold={() => setChartsFolded(!chartsFolded)} />
+      <StatsPanel client={client} folded={chartsFolded} onToggleFold={() => setChartsFolded(!chartsFolded)} lens={lens} onLensChange={setLens} />
       {panelFolded ? (
         // Folded: a thin strip; the whole strip is the button that unfolds it.
         <aside className="panel folded" aria-label="Scenario and environment">

@@ -826,8 +826,8 @@ input[type='range']:focus-visible {
   background: var(--fg);
 }
 
-/* With the traits note in the row, the note takes the free space and the button sits after it. */
-.stats-note + .fold-button {
+/* With the lens picker in the row, the picker takes the free space and the button sits after it. */
+.lens-picker + .fold-button {
   margin-left: 12px;
 }
 
@@ -908,10 +908,120 @@ input[type='range']:focus-visible {
 }
 
 .stats-note {
-  margin-left: auto;
-  align-self: center;
+  margin: 0 0 6px;
   font-size: 11px;
   color: var(--muted);
+}
+
+/*
+ * "Colour by" (the lens, D33): a small segmented control at the right of the tab row. Joined cells,
+ * the chosen one inked in, like the tool palette. (Selectors raised above the tab buttons' own rules.)
+ */
+.lens-picker {
+  display: flex;
+  align-items: center;
+  margin-left: auto;
+}
+
+.lens-picker-label {
+  margin-right: 8px;
+  white-space: nowrap;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.stats-tabs .lens-picker button {
+  padding: 3px 9px;
+  font-size: 12px;
+  color: var(--fg);
+  background: var(--surface);
+  border: 1px solid var(--edge);
+  border-left-width: 0;
+  border-radius: 0;
+}
+
+.stats-tabs .lens-picker button:first-of-type {
+  border-left-width: 1px;
+  border-radius: var(--radius) 0 0 var(--radius);
+}
+
+.stats-tabs .lens-picker button:last-of-type {
+  border-radius: 0 var(--radius) var(--radius) 0;
+}
+
+.stats-tabs .lens-picker button:hover {
+  background: var(--well);
+}
+
+/* Each trait's own colour, a small dot before its name (the legend and the dish use the same ramp). */
+.lens-dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 5px;
+  border-radius: 50%;
+  vertical-align: 1px;
+}
+
+.stats-tabs .lens-picker button.active {
+  color: var(--surface);
+  background: var(--fg);
+  border-color: var(--fg);
+}
+
+/* The lens's key, on the dish's bottom-left corner: the ramp, its ends, the population's average. */
+.lens-legend {
+  grid-column: 1;
+  grid-row: 1;
+  align-self: end;
+  justify-self: start;
+  z-index: 1;
+  width: 210px;
+  margin: 16px;
+  padding: 8px 10px 6px;
+  border: 1px solid var(--edge);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none; /* never in the way of a click on the dish */
+}
+
+.lens-legend figcaption {
+  margin-bottom: 5px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.lens-ramp {
+  position: relative;
+  height: 8px;
+  border-radius: 2px;
+}
+
+/* The average: a thin ink tick through the ramp, with a white halo so it shows on any shade. */
+.lens-mean {
+  position: absolute;
+  top: -3px;
+  bottom: -3px;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--fg);
+  box-shadow: 0 0 0 1px var(--surface);
+}
+
+.lens-ends {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 4px;
+  color: var(--muted);
+}
+
+.lens-avg {
+  color: var(--fg);
+  font-weight: 600;
 }
 
 /* In a small chart, the title wins and the note gives way (cut with …) when space runs out. */
@@ -1168,9 +1278,22 @@ input[type='range']:focus-visible {
   flex-wrap: wrap;
 }
 
-.sheet .stats-note {
+.sheet .lens-picker {
   flex-basis: 100%;
-  margin: 4px 0 0;
+  margin: 8px 0 2px;
+}
+
+.sheet .stats-tabs .lens-picker button {
+  padding: 3px 6px;
+}
+
+/* On a phone the legend sits on the dish's bottom-left; an open inspector card covers it. */
+.app-narrow .lens-legend {
+  position: absolute;
+  left: calc(env(safe-area-inset-left) + 10px);
+  bottom: calc(env(safe-area-inset-bottom) + 10px);
+  width: 190px;
+  margin: 0;
 }
 
 /* Trait charts two by two: four across would be too narrow to read. */

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { lensColorOfTraits, type Lens } from '../render/lens.ts'
 import { organismColor } from '../render/organismColor.ts'
 import { GENE_DEFS, GENE_NAMES, type GeneName } from '../sim/genome.ts'
 import type { Selection } from '../worker/protocol.ts'
@@ -29,7 +30,7 @@ const formatTrait: Record<GeneName, (v: number) => string> = {
  * The selection lives in the client (updated with every snapshot, up to 60 times a second). This
  * component copies it into React state on a timer: React re-renders only when we ask, not per frame.
  */
-export function Inspector({ client }: { client: SimulationClient }) {
+export function Inspector({ client, lens = 'family' }: { client: SimulationClient; lens?: Lens }) {
   const [selection, setSelection] = useState<Selection | null>(null)
 
   useEffect(() => {
@@ -50,7 +51,7 @@ export function Inspector({ client }: { client: SimulationClient }) {
   return (
     <section className="inspector" aria-label={`Organism ${id}`}>
       <header className="inspector-header">
-        {details && <span className="swatch" style={{ background: organismColor(details.traits.hue) }} />}
+        {details && <span className="swatch" style={{ background: lensColorOfTraits(lens, details.traits) }} />}
         <h2>Organism #{id}</h2>
         <span className={alive ? 'status alive' : 'status dead'}>{alive ? 'alive' : 'died'}</span>
         <button type="button" className="close" onClick={() => client.select(null)} aria-label="Close (Escape)">

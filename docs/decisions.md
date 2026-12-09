@@ -324,7 +324,7 @@ are not all alike: most are read every tick, a few only when a world is created
 + A Population of 1 on Reset grows a single-colour population: one founder's lineage, visible
   through the neutral hue gene (D7).
 − A run with live changes is no longer reproducible from seed and config alone. Recording each
-  change with its tick would fix that (a replay log), if we ever need it.
+  change with its tick would fix that (a replay log), if we ever need it. (Planned: D32.)
 
 ## D17 — Inspecting an organism: picked on the page, followed by the worker
 
@@ -740,3 +740,73 @@ The cluster (`dropFood` in sim/world.ts):
 - The cursor says what a click will do: a crosshair over the dish when feeding, a pointer over an
   organism when selecting, the default arrow otherwise.
 - The tool lives in the page (App state), not the worker: it changes nothing in the world until used.
+
+## D32 — Planned: a log of the user's interventions (not built yet)
+
+**Status.** Agreed direction, deferred. Nothing below exists in the code yet.
+
+**Context.** A run is reproducible from its scenario and seed only if nobody touches it. Two things
+the user can do mid-run are not recorded anywhere:
+- **slider changes** (`setConfig`, D16): the world's config is swapped and the old one forgotten;
+- **hand-dropped food** (`dropFood`, D31).
+
+After either, the seed can no longer replay the run (D16 already noted this). The charts don't show
+slider changes either: a population jump after raising food growth has nothing marking its cause,
+unlike timeline events (D18), which get bands.
+
+**Direction.**
+- **One list of interventions in the world**, each tagged with the tick it was applied at:
+  `{ tick, kind: 'config', config }` and `{ tick, kind: 'drop', x, y }`. `setConfig` and `dropFood`
+  append to it, keeping the rule that the world changes only through its own functions.
+- **A run is then scenario + seed + interventions.** Replaying feeds the list back in, applying each
+  entry *before* its tick runs. Commands reach the worker between ticks at whatever tick it is on,
+  so the exact tick must be stored, never "about the same time".
+- **Tested like determinism (D3):** a run with interventions, replayed from its log, ends in the same
+  state (same fingerprint).
+- **Charts:** slider changes become markers like timeline events ("food growth 0.5 → 2"). Food drops
+  are probably too frequent to mark one by one.
+- **The base for sharing runs:** a link or exported file carrying scenario, seed and log (see the
+  missing seed input / `?seed=` link).
+
+**Open questions.** Memory: a long run of slider dragging could log many entries (coalesce changes
+that land on the same tick). Whether the log survives the automatic restart after an extinction (it
+shouldn't: each world gets its own). What a replay does with the UI (read-only sliders?).
+
+## D33 — The colour lens: seeing a trait on the dish
+
+**Context.** Evolution was hard to see. An organism's colour came only from its hue gene, which is
+neutral on purpose (a family marker), so when the population evolved, the dish looked the same.
+Speed showed faintly (a longer tip); vision, metabolism and the breeding threshold not at all.
+
+**Decision.** A "Colour by" control chooses what colour shows: **Family** (the hue gene, as before)
+or one trait: **Speed, Vision, Metabolism, Breeding** (threshold). `render/lens.ts`, drawing only.
+
+- **A fixed scale: the gene's whole range** (`GENE_DEFS` min–max), as on the trait charts (D20). A
+  shade always means the same value, so as the population evolves the whole dish changes shade.
+  A scale fitted to the living would always look equally varied and hide exactly what we want to see.
+  The cost: a population in a narrow band looks nearly uniform (because it is).
+- **One ramp per trait, pale → dark = less → more**: speed blue, vision green, metabolism amber
+  (warm: burning energy), breeding violet. Darker means more even where more is worse (metabolism);
+  the legend's words ("thrifty … hungry") say which end is which. Only one lens shows at a time, so
+  the ramps never need telling apart from each other; each only has to work alone on the white dish:
+  one hue, lightness falling in even steps (built in OKLCH, L 0.75 → 0.33), the pale end clearing
+  2:1 against white; all four checked with the palette validator. None is red (the selection's).
+  Each is cut into 64 shades built once, so drawing picks a ready-made string.
+- **The trait's colour is used wherever the trait appears**: a dot on its picker button, the legend,
+  and the line of its chart under Traits, so a chart and its lens read as one thing.
+- **Starving organisms don't fade under a trait lens.** Fading makes a body paler, and pale means
+  "less": a starving fast organism would read as a slow one. Two signals can't share lightness, so the
+  eye dims instead. Under Family, the fade stays.
+- **A legend on the dish** (bottom-left; React, so screen readers read it): the ramp, the range's
+  ends with words, and a tick at the population's average, the same number as the line on that
+  trait's chart, so dish and chart confirm each other. None under Family: hues there are names, not
+  amounts.
+- **The picker sits above the charts**, in their tab row: next to the charts of the same traits, and
+  still visible when the charts are folded. Key L moves to the next lens. Remembered (localStorage).
+- The inspector's swatch follows the lens, so the selected organism's shade can be read off the legend.
+- The snapshot gained a `metabolism` column (stride 12), the one trait it lacked.
+
+The worker never knows which lens is on: nothing here can change a result.
+
+**Also: the charts start folded.** A first visit now opens on the dish and the controls; the charts
+are one click away (the tab row stays). A visitor's own choice is still remembered (D28).

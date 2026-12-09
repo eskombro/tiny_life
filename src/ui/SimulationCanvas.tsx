@@ -6,6 +6,7 @@ import { drawWorld } from '../render/renderer.ts'
 import { fitWorld, screenToWorld } from '../render/viewport.ts'
 import type { Snapshot } from '../sim/snapshot.ts'
 import type { SimulationClient } from './simulationClient.ts'
+import type { Lens } from '../render/lens.ts'
 import type { Tool } from './ToolPicker.tsx'
 
 /**
@@ -20,14 +21,17 @@ import type { Tool } from './ToolPicker.tsx'
  * inspector (empty space deselects); `feed` drops a few pellets there, if it's inside the dish.
  * `rotate`: draw the world a quarter turn round (a landscape world on a portrait phone, D25).
  */
-export function SimulationCanvas(props: { client: SimulationClient; rotate?: boolean; tool?: Tool }) {
-  const { client, rotate = false, tool = 'select' } = props
+export function SimulationCanvas(props: { client: SimulationClient; rotate?: boolean; tool?: Tool; lens?: Lens }) {
+  const { client, rotate = false, tool = 'select', lens = 'family' } = props
   const canvasRef = useRef<HTMLCanvasElement>(null)
   // Read by the event handlers inside the effect: a ref, so changing tools doesn't restart the loop.
+  // Same for the lens, read by the drawing loop each frame.
   const toolRef = useRef(tool)
+  const lensRef = useRef(lens)
   useEffect(() => {
     toolRef.current = tool
-  }, [tool])
+    lensRef.current = lens
+  }, [tool, lens])
   // Margin around the dish. Turned (a phone held upright), the dish is limited by the screen's narrow
   // width, so every pixel of margin counts; a band above it is still kept for the HUD line, which
   // matters once the menu is open and the dish is limited by height instead.
@@ -107,7 +111,7 @@ export function SimulationCanvas(props: { client: SimulationClient; rotate?: boo
         const target = climateOf(snap.foodFactor)
         climate = climate === null ? target : easeClimate(climate, target, now - lastFrame)
         const viewport = fitWorld(canvas.clientWidth, canvas.clientHeight, snap.width, snap.height, { rotate, padding, headroom })
-        drawWorld(ctx, snap, viewport, window.devicePixelRatio, { selectedId: client.selection?.id ?? null, climate, time: now })
+        drawWorld(ctx, snap, viewport, window.devicePixelRatio, { selectedId: client.selection?.id ?? null, climate, time: now, lens: lensRef.current })
       }
       lastFrame = now
       frameId = requestAnimationFrame(frame)

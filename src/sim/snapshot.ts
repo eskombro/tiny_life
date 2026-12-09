@@ -34,7 +34,8 @@ export const ORG = {
   reproductionThreshold: 9,
   /** Ticks lived (the renderer draws the young smaller: see render/growth.ts). */
   age: 10,
-  stride: 11,
+  metabolism: 11,
+  stride: 12,
 } as const
 
 /** Same idea for food: [x, y, x, y, ...]. */
@@ -87,6 +88,7 @@ export function takeSnapshot(world: World): Snapshot {
     organisms[row + ORG.hue] = o.traits.hue
     organisms[row + ORG.reproductionThreshold] = o.traits.reproductionThreshold
     organisms[row + ORG.age] = o.age
+    organisms[row + ORG.metabolism] = o.traits.metabolism
   }
 
   const food = new Float32Array(pellets.length * FOOD.stride)

@@ -10,6 +10,7 @@ Live at **[tinylife.esklab.com](https://tinylife.esklab.com)**.
 - Inherited traits (speed, vision, metabolism, reproduction threshold) that mutate across generations.
 - Select any organism to inspect its traits and state.
 - Two click tools: select an organism, or drop a few pellets of food wherever you click.
+- Colour organisms by family or by a trait (speed, vision, metabolism, breeding) to watch evolution on the dish.
 - Control the simulation: speed, pause, reset, environmental conditions.
 - Predefined scenarios such as famine or food abundance.
 - Population statistics and charts that make evolution visible.
