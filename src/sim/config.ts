@@ -26,8 +26,12 @@ export interface SimConfig {
   initialFood: number
   /** Energy each organism starts with. */
   initialEnergy: number
+  /** Body radius of every organism, in world units. A pellet within this distance can be eaten. */
+  organismRadius: number
   /** Standard deviation of the random heading change per tick, in radians (how "wiggly" wandering is). */
   wanderTurn: number
+  /** Maximum heading change per tick when steering towards food, in radians. */
+  maxTurn: number
   energy: EnergyParams
 }
 
@@ -37,7 +41,9 @@ export const DEFAULT_CONFIG: SimConfig = {
   initialPopulation: 60,
   initialFood: 200,
   initialEnergy: 100,
+  organismRadius: 5,
   wanderTurn: 0.15,
+  maxTurn: 0.25,
   energy: {
     basal: 0.05,
     moveCost: 0.05,

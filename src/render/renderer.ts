@@ -22,8 +22,7 @@ const COLORS = {
   hud: '#7d8b96',
 }
 
-/** Visual size of an organism, in world units. (Purely visual for now; eating distance comes later.) */
-const ORGANISM_RADIUS = 5
+/** Visual size of a food pellet, in world units. (Organism size is physical: it comes from the config.) */
 const FOOD_RADIUS = 1.2
 
 /** Where the world sits on screen, in CSS pixels. */
@@ -58,7 +57,7 @@ export function drawWorld(ctx: CanvasRenderingContext2D, world: World, viewport:
 
   drawDish(ctx, width, height)
   drawFood(ctx, world)
-  for (const org of world.organisms) drawOrganism(ctx, org)
+  for (const org of world.organisms) drawOrganism(ctx, org, world.config.organismRadius)
 
   // 3. Back to screen space (CSS pixels) for text, so it stays the same size whatever the zoom.
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
@@ -100,10 +99,10 @@ function drawFood(ctx: CanvasRenderingContext2D, world: World): void {
  * An organism: a body tinted by its hue gene, a tail whose length shows its speed trait,
  * and a nucleus facing where it is heading. It fades as it starves.
  */
-function drawOrganism(ctx: CanvasRenderingContext2D, org: Organism): void {
+function drawOrganism(ctx: CanvasRenderingContext2D, org: Organism, radius: number): void {
   const { x, y, heading, traits } = org
   const hue = traits.hue
-  const r = ORGANISM_RADIUS
+  const r = radius
   const dx = Math.cos(heading)
   const dy = Math.sin(heading)
 

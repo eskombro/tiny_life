@@ -5,6 +5,9 @@ import { createWorld, step, type World } from './world.ts'
 /** A config where nobody starves, so long runs still have organisms to compare. */
 const IMMORTAL: SimConfig = { ...DEFAULT_CONFIG, initialEnergy: 1e9 }
 
+/** A world with no food at all: energy can only go down. */
+const BARREN: SimConfig = { ...DEFAULT_CONFIG, initialFood: 0 }
+
 function run(world: World, ticks: number): World {
   for (let i = 0; i < ticks; i++) step(world)
   return world
@@ -51,13 +54,13 @@ describe('step', () => {
     }
   })
 
-  it('removes organisms when their energy runs out (no eating yet, so everyone starves)', () => {
-    const world = run(createWorld(DEFAULT_CONFIG, 3), 5000)
+  it('removes organisms when their energy runs out (no food, so everyone starves)', () => {
+    const world = run(createWorld(BARREN, 3), 5000)
     expect(world.organisms).toHaveLength(0)
   })
 
   it('lets thrifty organisms outlive expensive ones', () => {
-    const world = createWorld(DEFAULT_CONFIG, 4)
+    const world = createWorld(BARREN, 4)
     // Make one organism cheap to run and one expensive, everything else equal.
     const [thrifty, wasteful] = world.organisms
     thrifty.traits = { ...thrifty.traits, speed: 0.5, vision: 10, metabolism: 0.5 }

@@ -11,6 +11,21 @@ export function reflect01(x: number): number {
 }
 
 /**
+ * The signed shortest turn from angle `from` to angle `to`, in radians, within [-π, π).
+ * Angles wrap around, so from 350° to 10° is +20°, not -340°. Works for any input angles,
+ * even ones that have drifted far beyond 2π.
+ */
+export function angleDiff(to: number, from: number): number {
+  const TAU = 2 * Math.PI
+  return ((((to - from + Math.PI) % TAU) + TAU) % TAU) - Math.PI
+}
+
+/** Limit x to the range [min, max]. */
+export function clamp(x: number, min: number, max: number): number {
+  return Math.min(max, Math.max(min, x))
+}
+
+/**
  * Wrap any number into [0, 1) like an angle on a circle:
  *   1.2 -> 0.2,  -0.3 -> 0.7
  */

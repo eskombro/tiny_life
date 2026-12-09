@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { reflect01, wrap01 } from './math.ts'
+import { angleDiff, reflect01, wrap01 } from './math.ts'
 
 describe('reflect01', () => {
   it.each([
@@ -22,5 +22,18 @@ describe('wrap01', () => {
     [1, 0],
   ])('wrap01(%d) = %d', (input, expected) => {
     expect(wrap01(input)).toBeCloseTo(expected, 10)
+  })
+})
+
+describe('angleDiff', () => {
+  const deg = (d: number) => (d * Math.PI) / 180
+  it.each([
+    [10, 350, 20], // crossing 0°: +20°, not -340°
+    [350, 10, -20],
+    [90, 0, 90],
+    [0, 90, -90],
+    [45, 45 + 720, 0], // headings that drifted many turns away still work
+  ])('angleDiff(%d°, %d°) = %d°', (to, from, expected) => {
+    expect(angleDiff(deg(to), deg(from))).toBeCloseTo(deg(expected), 10)
   })
 })

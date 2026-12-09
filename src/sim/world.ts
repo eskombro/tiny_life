@@ -7,7 +7,8 @@
  */
 
 import type { SimConfig } from './config.ts'
-import { energyBurned } from './energy.ts'
+import { energyBurned, energyFromPellet } from './energy.ts'
+import { angleDiff, clamp } from './math.ts'
 import { express, randomGenes, type Genes, type Traits } from './genome.ts'
 import { Rng } from './rng.ts'
 
@@ -64,22 +65,47 @@ export function createWorld(config: SimConfig, seed: number): World {
 
 /**
  * Advance the world by one tick. The order of operations is part of the rules:
- *   1. each organism, in array order: turn, move, bounce off walls, burn energy, age
+ *   1. each organism, in array order:
+ *        sense (nearest visible food) -> steer -> move -> bounce off walls -> eat -> burn energy -> age
  *   2. remove organisms whose energy ran out
+ *
+ * Known bias: organisms earlier in the array act first, so they win ties for the same pellet.
+ * Deterministic, but not fair. Shuffling the order each tick (with the seeded RNG) would fix it.
  */
 export function step(world: World): void {
   const { config, rng } = world
 
   for (const org of world.organisms) {
-    // Wander: a small random turn, mostly tiny, occasionally sharp.
-    org.heading += rng.gaussian(0, config.wanderTurn)
+    // Sense: the nearest pellet within vision, if any.
+    const target = findNearestFood(world, org)
 
-    // Move at full speed for now (seeking food and resting come later).
-    const distance = org.traits.speed
+    // Steer: curve towards the target (limited turn rate), or wander if nothing is in sight.
+    let distance = org.traits.speed
+    if (target) {
+      const dx = target.x - org.x
+      const dy = target.y - org.y
+      const turn = angleDiff(Math.atan2(dy, dx), org.heading)
+      org.heading += clamp(turn, -config.maxTurn, config.maxTurn)
+      // Don't overshoot: if the pellet is closer than a full stride, only cover the remaining distance.
+      distance = Math.min(distance, Math.hypot(dx, dy))
+    } else {
+      // Wander: a small random turn, mostly tiny, occasionally sharp.
+      org.heading += rng.gaussian(0, config.wanderTurn)
+    }
+
+    // Move.
     org.x += Math.cos(org.heading) * distance
     org.y += Math.sin(org.heading) * distance
     bounceOffWalls(org, config.width, config.height)
 
+    // Eat the target if we reached it.
+    if (target && Math.hypot(target.x - org.x, target.y - org.y) <= config.organismRadius) {
+      org.energy += energyFromPellet(org.traits, config.energy)
+      // Removing from `food` is safe here: we are iterating `organisms`, not `food`.
+      world.food.splice(world.food.indexOf(target), 1)
+    }
+
+    // Pay for this tick: living, seeing, and the distance actually moved.
     org.energy -= energyBurned(org.traits, distance, config.energy)
     org.age++
   }
@@ -88,6 +114,27 @@ export function step(world: World): void {
   world.organisms = world.organisms.filter((org) => org.energy > 0)
 
   world.tick++
+}
+
+/**
+ * The nearest pellet within the organism's vision radius, or null.
+ * Checks every pellet: O(organisms × food) per tick. Fine for now; a spatial grid comes in step 3.4.
+ * Compares squared distances (no square root needed to know which is smaller).
+ * On an exact tie, the pellet earliest in the array wins (strict <), so the result is deterministic.
+ */
+function findNearestFood(world: World, org: Organism): Food | null {
+  let nearest: Food | null = null
+  let nearestDist2 = org.traits.vision ** 2
+  for (const f of world.food) {
+    const dx = f.x - org.x
+    const dy = f.y - org.y
+    const dist2 = dx * dx + dy * dy
+    if (dist2 < nearestDist2) {
+      nearest = f
+      nearestDist2 = dist2
+    }
+  }
+  return nearest
 }
 
 function spawnFood(world: World): Food {
