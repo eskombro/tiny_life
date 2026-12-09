@@ -2,9 +2,6 @@ import { describe, expect, it } from 'vitest'
 import { DEFAULT_CONFIG, type SimConfig } from './config.ts'
 import { createWorld, step, type World } from './world.ts'
 
-/** A config where nobody starves, so long runs still have organisms to compare. */
-const IMMORTAL: SimConfig = { ...DEFAULT_CONFIG, initialEnergy: 1e9 }
-
 /** A world with no food at all, and none growing: energy can only go down. */
 const BARREN: SimConfig = { ...DEFAULT_CONFIG, initialFood: 0, foodGrowth: { kind: 'uniform', pelletsPerTick: 0 } }
 
@@ -34,22 +31,23 @@ describe('step', () => {
   })
 
   it('makes organisms lose energy and age', () => {
-    const world = createWorld(DEFAULT_CONFIG, 1)
-    const before = world.organisms[0].energy
+    const world = createWorld(BARREN, 1) // no food: energy can only go down
+    const org = world.organisms[0]
+    const { energy, age } = org
     step(world)
-    expect(world.organisms[0].energy).toBeLessThan(before)
-    expect(world.organisms[0].age).toBe(1)
+    expect(org.energy).toBeLessThan(energy)
+    expect(org.age).toBe(age + 1)
   })
 
   it('keeps every organism inside the world', () => {
-    const world = createWorld(IMMORTAL, 2)
+    const world = createWorld(DEFAULT_CONFIG, 2)
     for (let t = 0; t < 2000; t++) {
       step(world)
       for (const org of world.organisms) {
         expect(org.x).toBeGreaterThanOrEqual(0)
-        expect(org.x).toBeLessThanOrEqual(IMMORTAL.width)
+        expect(org.x).toBeLessThanOrEqual(DEFAULT_CONFIG.width)
         expect(org.y).toBeGreaterThanOrEqual(0)
-        expect(org.y).toBeLessThanOrEqual(IMMORTAL.height)
+        expect(org.y).toBeLessThanOrEqual(DEFAULT_CONFIG.height)
       }
     }
   })
@@ -63,8 +61,9 @@ describe('step', () => {
     const world = createWorld(BARREN, 4)
     // Make one organism cheap to run and one expensive, everything else equal.
     const [thrifty, wasteful] = world.organisms
-    thrifty.traits = { ...thrifty.traits, speed: 0.5, vision: 10, metabolism: 0.5 }
-    wasteful.traits = { ...wasteful.traits, speed: 3, vision: 120, metabolism: 2 }
+    // Thresholds out of reach, so neither reproduces: only running costs differ.
+    thrifty.traits = { ...thrifty.traits, speed: 0.5, vision: 10, metabolism: 0.5, reproductionThreshold: 1e6 }
+    wasteful.traits = { ...wasteful.traits, speed: 3, vision: 120, metabolism: 2, reproductionThreshold: 1e6 }
     while (world.organisms.includes(wasteful)) step(world)
     expect(world.organisms).toContain(thrifty)
   })
@@ -72,15 +71,18 @@ describe('step', () => {
 
 describe('determinism (D3)', () => {
   it('two worlds with the same seed are identical after 1000 ticks', () => {
-    const a = run(createWorld(IMMORTAL, 42), 1000)
-    const b = run(createWorld(IMMORTAL, 42), 1000)
+    const a = run(createWorld(DEFAULT_CONFIG, 42), 1000)
+    const b = run(createWorld(DEFAULT_CONFIG, 42), 1000)
+    // Make sure the comparison is meaningful: a living world in which reproduction happened.
+    expect(a.organisms.length).toBeGreaterThan(0)
+    expect(a.organisms.some((org) => org.generation > 0)).toBe(true)
     // toEqual compares everything, recursively: every position, energy, gene, and the RNG state.
     expect(a).toEqual(b)
   })
 
   it('two worlds with different seeds differ', () => {
-    const a = run(createWorld(IMMORTAL, 42), 10)
-    const b = run(createWorld(IMMORTAL, 43), 10)
+    const a = run(createWorld(DEFAULT_CONFIG, 42), 10)
+    const b = run(createWorld(DEFAULT_CONFIG, 43), 10)
     expect(a).not.toEqual(b)
   })
 })

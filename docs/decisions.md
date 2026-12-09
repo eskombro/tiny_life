@@ -181,3 +181,23 @@ Several growth models are interesting (uniform, spreading patches, fertile regio
 **Consequences.**
 + Spreading (b) and regions (c) can be added as new kinds without touching existing behaviour.
 + Carrying capacity is easy to reason about and to tune.
+
+## D12 — Reproduction by fission with a fixed cost; a maximum age
+
+**Decision.** (`reproduce()` in `src/sim/world.ts`)
+- When an organism's energy reaches its inherited `reproductionThreshold`, it pays a **fixed**
+  `reproductionCost`, then the rest is **split in half** with its child (cell division).
+  Fixed, not proportional, so it weighs more on low thresholds (10 of 40 = 25%) than high ones
+  (10 of 200 = 5%): breeding early buys more offspring at a higher waste per birth.
+- The child: mutated genes (`config.mutation`), traits expressed from its own genes, placed next to
+  its parent, `generation + 1`, `parentId` recorded (basis for lineage views later).
+- Newborns are collected during the tick and appended after the dead are removed: they never
+  act in the tick they are born, and `organisms` is never modified while being iterated (D8).
+- Organisms die at `maxAge` ticks. Founders get staggered ages (0 to maxAge/2) to avoid a
+  synchronised die-off that would be an artefact of the setup.
+
+**First observation (seed 1, default config, 30,000 ticks headless).** Population stable at 60–75.
+Average speed rose from 1.9 to 2.9 (max 3), confirming D9's prediction for linear movement cost.
+Food stays scarce (~10–20 pellets), and metabolism fell from 1.33 to 0.54 (min 0.5), consistent with
+the √metabolism trade-off favouring low metabolism under scarcity. Reproduction threshold fell
+from 116 to ~65: breeding early pays here.

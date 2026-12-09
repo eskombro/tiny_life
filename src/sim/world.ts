@@ -9,7 +9,7 @@
 import type { SimConfig } from './config.ts'
 import { energyBurned, energyFromPellet } from './energy.ts'
 import { angleDiff, clamp } from './math.ts'
-import { express, randomGenes, type Genes, type Traits } from './genome.ts'
+import { express, mutate, randomGenes, type Genes, type Traits } from './genome.ts'
 import { Rng } from './rng.ts'
 
 export interface Organism {
@@ -24,6 +24,8 @@ export interface Organism {
   age: number
   /** 0 for the initial population, parent's generation + 1 for offspring. */
   generation: number
+  /** The parent's id, or null for the initial population. The basis for lineages later. */
+  parentId: number | null
   genes: Genes
   /** Expressed once at birth from `genes`: traits never change during a life. */
   traits: Traits
@@ -59,7 +61,7 @@ export function createWorld(config: SimConfig, seed: number): World {
   }
   // Order matters for determinism: food first, then organisms, each in a fixed loop.
   for (let i = 0; i < config.initialFood; i++) world.food.push(spawnFood(world))
-  for (let i = 0; i < config.initialPopulation; i++) world.organisms.push(spawnOrganism(world, randomGenes(world.rng)))
+  for (let i = 0; i < config.initialPopulation; i++) world.organisms.push(spawnInitialOrganism(world))
   return world
 }
 
@@ -67,14 +69,19 @@ export function createWorld(config: SimConfig, seed: number): World {
  * Advance the world by one tick. The order of operations is part of the rules:
  *   1. each organism, in array order:
  *        sense (nearest visible food) -> steer -> move -> bounce off walls -> eat -> burn energy -> age
- *   2. remove organisms whose energy ran out
- *   3. grow new food
+ *        -> reproduce (newborns are set aside, not added yet)
+ *   2. remove the dead: out of energy, or too old
+ *   3. add this tick's newborns at the end of the array (they act from the next tick)
+ *   4. grow new food
  *
  * Known bias: organisms earlier in the array act first, so they win ties for the same pellet.
  * Deterministic, but not fair. Shuffling the order each tick (with the seeded RNG) would fix it.
  */
 export function step(world: World): void {
   const { config, rng } = world
+  // Births are collected here and added after the loop: pushing into `organisms` while iterating
+  // over it would make newborns act in the tick they were born (and is a classic source of bugs).
+  const newborns: Organism[] = []
 
   for (const org of world.organisms) {
     // Sense: the nearest pellet within vision, if any.
@@ -109,10 +116,14 @@ export function step(world: World): void {
     // Pay for this tick: living, seeing, and the distance actually moved.
     org.energy -= energyBurned(org.traits, distance, config.energy)
     org.age++
+
+    // Reproduce once energy reaches this organism's (inherited) threshold.
+    if (org.energy > 0 && org.energy >= org.traits.reproductionThreshold) newborns.push(reproduce(world, org))
   }
 
   // filter() keeps survivors in their original order: removal never reshuffles anyone.
-  world.organisms = world.organisms.filter((org) => org.energy > 0)
+  world.organisms = world.organisms.filter((org) => org.energy > 0 && org.age < config.maxAge)
+  world.organisms.push(...newborns)
 
   growFood(world)
 
@@ -177,16 +188,49 @@ function spawnFood(world: World): Food {
   }
 }
 
-function spawnOrganism(world: World, genes: Genes): Organism {
+/**
+ * A member of the initial population: random genes, random place.
+ * Ages are staggered (0 to maxAge/2): if everyone started at 0, the whole founding population
+ * would die of old age on the same tick, an artefact of the setup rather than of evolution.
+ */
+function spawnInitialOrganism(world: World): Organism {
   const { rng, config } = world
+  const genes = randomGenes(rng)
   return {
     id: world.nextId++,
     x: rng.range(0, config.width),
     y: rng.range(0, config.height),
     heading: rng.range(0, 2 * Math.PI),
     energy: config.initialEnergy,
-    age: 0,
+    age: rng.int(0, Math.floor(config.maxAge / 2)),
     generation: 0,
+    parentId: null,
+    genes,
+    traits: express(genes),
+  }
+}
+
+/**
+ * Split a parent in two. The parent pays the fixed reproduction cost, then what is left is shared
+ * equally: half stays with the parent, half goes to the child. The child inherits mutated genes and
+ * starts right next to its parent.
+ */
+function reproduce(world: World, parent: Organism): Organism {
+  const { rng, config } = world
+  parent.energy = (parent.energy - config.reproductionCost) / 2
+
+  const genes: Genes = mutate(parent.genes, rng, config.mutation)
+  const angle = rng.range(0, 2 * Math.PI)
+  const gap = 2 * config.organismRadius
+  return {
+    id: world.nextId++,
+    x: clamp(parent.x + Math.cos(angle) * gap, 0, config.width),
+    y: clamp(parent.y + Math.sin(angle) * gap, 0, config.height),
+    heading: angle, // moving away from its parent
+    energy: parent.energy,
+    age: 0,
+    generation: parent.generation + 1,
+    parentId: parent.id,
     genes,
     traits: express(genes),
   }

@@ -21,9 +21,10 @@ function addOrganism(world: World, x: number, y: number, heading = 0): Organism 
     x,
     y,
     heading,
-    energy: 100,
+    energy: 50, // below the threshold even after a meal, so these scenes never reproduce
     age: 0,
     generation: 0,
+    parentId: null,
     genes: MID_GENES,
     traits: express(MID_GENES),
   }
@@ -76,7 +77,7 @@ describe('eating', () => {
     step(world)
     expect(world.food).toHaveLength(0)
     // Gained a pellet, paid one tick of costs: clearly more than it started with.
-    expect(org.energy).toBeGreaterThan(100 + energyFromPellet(org.traits, DEFAULT_CONFIG.energy) - 1)
+    expect(org.energy).toBeGreaterThan(50 + energyFromPellet(org.traits, DEFAULT_CONFIG.energy) - 1)
   })
 
   it('reaches and eats a pellet a few strides away', () => {

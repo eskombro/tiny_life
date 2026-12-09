@@ -3,6 +3,8 @@
  * UI sliders will edit this; scenarios (famine, abundance…) will simply be different configs.
  */
 
+import type { MutationParams } from './genome.ts'
+
 export interface EnergyParams {
   /** Energy burned per tick just by being alive, before the metabolism multiplier. */
   basal: number
@@ -44,6 +46,15 @@ export interface SimConfig {
   foodGrowth: FoodGrowth
   /** Energy each organism starts with. */
   initialEnergy: number
+  /** Age (in ticks) at which an organism dies of old age. */
+  maxAge: number
+  /**
+   * Energy lost each time an organism reproduces, before the rest is split in half with its child.
+   * A FIXED amount on purpose: it weighs more on low reproduction thresholds (10 of 40 = 25%) than
+   * on high ones (10 of 200 = 5%), which makes the threshold a genuine trade-off.
+   */
+  reproductionCost: number
+  mutation: MutationParams
   /** Body radius of every organism, in world units. A pellet within this distance can be eaten. */
   organismRadius: number
   /** Standard deviation of the random heading change per tick, in radians (how "wiggly" wandering is). */
@@ -61,13 +72,16 @@ export const DEFAULT_CONFIG: SimConfig = {
   maxFood: 300,
   foodGrowth: { kind: 'uniform', pelletsPerTick: 0.5 },
   initialEnergy: 100,
+  maxAge: 3000,
+  reproductionCost: 10,
+  mutation: { rate: 0.2, size: 0.03 },
   organismRadius: 5,
   wanderTurn: 0.15,
   maxTurn: 0.25,
   energy: {
     basal: 0.05,
     moveCost: 0.05,
-    speedExponent: 1,
+    speedExponent: 2,
     visionCost: 0.001,
     visionExponent: 1,
     pelletEnergy: 30,
