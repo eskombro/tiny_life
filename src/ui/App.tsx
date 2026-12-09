@@ -6,6 +6,7 @@ import { EnvironmentPanel } from './EnvironmentPanel.tsx'
 import { Inspector } from './Inspector.tsx'
 import { ScenarioPicker } from './ScenarioPicker.tsx'
 import { SimulationCanvas } from './SimulationCanvas.tsx'
+import { StatsPanel } from './StatsPanel.tsx'
 import { randomSeed } from './seed.ts'
 import { SimulationClient } from './simulationClient.ts'
 
@@ -47,6 +48,7 @@ export function App() {
       <SimulationCanvas client={client} />
       <Inspector client={client} />
       <Controls client={client} config={config} />
+      <StatsPanel client={client} />
       <aside className="panel" aria-label="Scenario and environment">
         <ScenarioPicker scenario={scenario} onChoose={chooseScenario} />
         <EnvironmentPanel config={config} baseline={scenario.config} onChange={changeConfig} />

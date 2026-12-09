@@ -1,0 +1,252 @@
+/**
+ * A small line chart over time, drawn on a canvas. Generic: it knows nothing about organisms or
+ * food, only series of numbers (see historyCharts.ts for what feeds it).
+ *
+ * Why hand-drawn rather than a charting library? We need one kind of chart, redrawn a few times a
+ * second, in the same canvas style as the dish. A hundred lines here are easier to read, and to bend
+ * to our needs (event bands), than a library's options. If charts multiply, revisit (see D20).
+ *
+ * Anatomy, in drawing order:
+ *
+ *     ┌────────────────────────────────────────┐
+ *     │ 300 ┄┄┄┄┄┄┄┄┄┄┌─ Famine ─┐┄┄┄┄┄┄┄┄┄┄┄┄┄ │  gridlines (hairlines) + y labels
+ *     │ 200      ╱╲   │  shaded  │        ╱╲    │  event bands: shaded periods, labelled
+ *     │ 100 ────╱  ╲──│──╲___╱───│──────╱  ╲─── │  series: a min–max wash, then a 2 px line
+ *     │   0 ──────────┴──────────┴───────────── │  baseline
+ *     │     0        5k        10k        15k   │  x labels (ticks)
+ *     └────────────────────────────────────────┘
+ */
+
+export interface ChartSeries {
+  label: string
+  color: string
+  /** One value per x. NaN leaves a gap. */
+  values: ArrayLike<number>
+  /** Optional range around the line (e.g. min–max), drawn as a faint wash. */
+  low?: ArrayLike<number>
+  high?: ArrayLike<number>
+}
+
+/** A shaded period, e.g. a famine. `tone` picks the colour: scarce = cool, plenty = warm. */
+export interface ChartBand {
+  from: number
+  to: number
+  label: string
+  tone: 'scarce' | 'plenty'
+}
+
+export interface ChartData {
+  /** The x of each point, increasing (simulation ticks). */
+  x: ArrayLike<number>
+  series: ChartSeries[]
+  bands: ChartBand[]
+}
+
+/** Where the plot sits inside the canvas, in CSS pixels. */
+export interface PlotArea {
+  left: number
+  top: number
+  width: number
+  height: number
+}
+
+export const CHART_COLORS = {
+  grid: '#1b2631',
+  baseline: '#2c3a48',
+  text: '#7d8b96',
+  crosshair: '#7d8b96',
+  surface: '#111821', // the dish colour: rings around hover dots are cut out of it
+  scarce: 'rgba(90, 150, 240, 0.13)',
+  plenty: 'rgba(240, 180, 70, 0.11)',
+} as const
+
+const FONT = '11px system-ui, -apple-system, "Segoe UI", sans-serif'
+const MARGIN = { left: 38, right: 10, top: 16, bottom: 20 }
+
+/** The plot area for a canvas of the given CSS size: room is left for the axis labels. */
+export function plotArea(width: number, height: number): PlotArea {
+  return {
+    left: MARGIN.left,
+    top: MARGIN.top,
+    width: Math.max(1, width - MARGIN.left - MARGIN.right),
+    height: Math.max(1, height - MARGIN.top - MARGIN.bottom),
+  }
+}
+
+/**
+ * Round axis ticks from 0 to at least `max`: steps of 1, 2 or 5 × a power of ten, at most `maxTicks`
+ * steps. Returns the ticks; the last one is the axis's top. E.g. (237, 4) → [0, 100, 200, 300].
+ */
+export function niceTicks(max: number, maxTicks: number): number[] {
+  if (!(max > 0)) return [0, 1]
+  const rough = max / Math.max(1, maxTicks)
+  const magnitude = 10 ** Math.floor(Math.log10(rough))
+  const n = rough / magnitude
+  const step = (n <= 1 ? 1 : n <= 2 ? 2 : n <= 5 ? 5 : 10) * magnitude
+  const ticks: number[] = []
+  for (let t = 0; t < max + step - 1e-9; t += step) ticks.push(Math.round(t * 1e6) / 1e6)
+  return ticks
+}
+
+const full = new Intl.NumberFormat('en')
+const compact = new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 })
+
+/** A tick label formatter, one style per axis: in full below 10,000 (2,500), compact above (25K). */
+export function tickFormatter(axisMax: number): (n: number) => string {
+  return axisMax >= 10_000 ? (n) => compact.format(n) : (n) => full.format(n)
+}
+
+/** Index of the point whose x is closest to `x` (x must be increasing), or -1 if there are none. */
+export function nearestIndex(xs: ArrayLike<number>, x: number): number {
+  if (xs.length === 0) return -1
+  let lo = 0
+  let hi = xs.length - 1
+  while (hi - lo > 1) {
+    const mid = (lo + hi) >> 1
+    if (xs[mid] <= x) lo = mid
+    else hi = mid
+  }
+  return Math.abs(xs[hi] - x) < Math.abs(x - xs[lo]) ? hi : lo
+}
+
+/** The x range shown: from 0 to the last point (at least 1, so a single point has room). */
+export function xDomain(data: ChartData): number {
+  return Math.max(1, data.x.length > 0 ? data.x[data.x.length - 1] : 0)
+}
+
+/** The y axis ticks: from 0 to above every value (and every range high) of every series. */
+export function yTicks(data: ChartData, plotHeight: number): number[] {
+  let max = 0
+  for (const s of data.series) {
+    for (const arr of [s.values, s.high]) {
+      if (!arr) continue
+      for (let i = 0; i < arr.length; i++) if (arr[i] > max) max = arr[i]
+    }
+  }
+  return niceTicks(max, Math.max(2, Math.floor(plotHeight / 30)))
+}
+
+/**
+ * Draw the chart. `width` and `height` are CSS pixels; the canvas must already be that size × dpr.
+ * `hover` is the index of the highlighted point (crosshair + dots), or null.
+ */
+export function drawChart(
+  ctx: CanvasRenderingContext2D,
+  data: ChartData,
+  width: number,
+  height: number,
+  dpr: number,
+  hover: number | null,
+): void {
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0) // draw in CSS pixels from here on
+  ctx.clearRect(0, 0, width, height)
+  ctx.font = FONT
+  ctx.textBaseline = 'middle'
+
+  const area = plotArea(width, height)
+  const xMax = xDomain(data)
+  const yt = yTicks(data, area.height)
+  const yMax = yt[yt.length - 1]
+  const px = (x: number) => area.left + (x / xMax) * area.width
+  const py = (y: number) => area.top + area.height - (y / yMax) * area.height
+
+  // Event bands, behind everything, each labelled at its top-left if the label fits.
+  for (const band of data.bands) {
+    const x0 = px(Math.max(0, band.from))
+    const x1 = px(Math.min(xMax, band.to))
+    if (x1 <= x0) continue
+    ctx.fillStyle = CHART_COLORS[band.tone]
+    ctx.fillRect(x0, area.top - 12, x1 - x0, area.height + 12)
+    if (ctx.measureText(band.label).width + 8 <= x1 - x0) {
+      ctx.fillStyle = CHART_COLORS.text
+      ctx.textAlign = 'left'
+      ctx.fillText(band.label, x0 + 4, area.top - 5)
+    }
+  }
+
+  // Gridlines and y labels. The 0 line is the baseline, a step stronger.
+  const yLabel = tickFormatter(yMax)
+  ctx.textAlign = 'right'
+  for (const t of yt) {
+    const y = Math.round(py(t)) + 0.5 // +0.5: a 1 px line centred on a pixel stays crisp
+    ctx.strokeStyle = t === 0 ? CHART_COLORS.baseline : CHART_COLORS.grid
+    ctx.lineWidth = 1
+    ctx.beginPath()
+    ctx.moveTo(area.left, y)
+    ctx.lineTo(area.left + area.width, y)
+    ctx.stroke()
+    ctx.fillStyle = CHART_COLORS.text
+    ctx.fillText(yLabel(t), area.left - 6, y)
+  }
+
+  // X labels, under the baseline. Ticks are simulation ticks.
+  const xt = niceTicks(xMax, Math.max(2, Math.floor(area.width / 70)))
+  const xLabel = tickFormatter(xt[xt.length - 1])
+  ctx.textAlign = 'center'
+  ctx.fillStyle = CHART_COLORS.text
+  for (const t of xt) if (t <= xMax) ctx.fillText(xLabel(t), px(t), area.top + area.height + 11)
+
+  // Series: the range wash first, then the line, so lines are never covered by a wash.
+  for (const s of data.series) if (s.low && s.high) drawRange(ctx, data.x, s.low, s.high, s.color, px, py)
+  for (const s of data.series) drawLine(ctx, data.x, s.values, s.color, px, py)
+
+  // Hover: a crosshair at the point, and a dot on each series, ringed with the surface colour.
+  if (hover !== null && hover >= 0 && hover < data.x.length) {
+    const x = Math.round(px(data.x[hover])) + 0.5
+    ctx.strokeStyle = CHART_COLORS.crosshair
+    ctx.lineWidth = 1
+    ctx.beginPath()
+    ctx.moveTo(x, area.top)
+    ctx.lineTo(x, area.top + area.height)
+    ctx.stroke()
+    for (const s of data.series) {
+      const v = s.values[hover]
+      if (Number.isNaN(v)) continue
+      ctx.beginPath()
+      ctx.arc(x, py(v), 4, 0, 2 * Math.PI)
+      ctx.fillStyle = s.color
+      ctx.fill()
+      ctx.lineWidth = 2
+      ctx.strokeStyle = CHART_COLORS.surface
+      ctx.stroke()
+    }
+  }
+}
+
+type Scale = (v: number) => number
+
+/** A 2 px line through the points; NaN values break it into pieces. */
+function drawLine(ctx: CanvasRenderingContext2D, xs: ArrayLike<number>, ys: ArrayLike<number>, color: string, px: Scale, py: Scale): void {
+  ctx.strokeStyle = color
+  ctx.lineWidth = 2
+  ctx.lineJoin = 'round'
+  ctx.lineCap = 'round'
+  ctx.beginPath()
+  let drawing = false
+  for (let i = 0; i < xs.length; i++) {
+    if (Number.isNaN(ys[i])) {
+      drawing = false
+      continue
+    }
+    if (drawing) ctx.lineTo(px(xs[i]), py(ys[i]))
+    else ctx.moveTo(px(xs[i]), py(ys[i]))
+    drawing = true
+  }
+  ctx.stroke()
+}
+
+/** A faint wash between `low` and `high`: along the highs, then back along the lows. */
+function drawRange(
+  ctx: CanvasRenderingContext2D, xs: ArrayLike<number>, low: ArrayLike<number>, high: ArrayLike<number>,
+  color: string, px: Scale, py: Scale,
+): void {
+  if (xs.length < 2) return
+  ctx.beginPath()
+  for (let i = 0; i < xs.length; i++) ctx.lineTo(px(xs[i]), py(high[i]))
+  for (let i = xs.length - 1; i >= 0; i--) ctx.lineTo(px(xs[i]), py(low[i]))
+  ctx.closePath()
+  ctx.globalAlpha = 0.14
+  ctx.fillStyle = color
+  ctx.fill()
+  ctx.globalAlpha = 1
+}

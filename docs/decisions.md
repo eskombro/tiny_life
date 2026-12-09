@@ -431,3 +431,32 @@ exactly. Sending the history to the page in full is cheaper to reason about, and
 The famine is a **bottleneck**: the few survivors were thrifty (high threshold, low metabolism),
 and the spread of every trait collapsed. Their descendants inherit that narrow range ten thousand
 ticks later.
+
+## D20 — Charts: drawn by hand on a canvas, fed by the history, read by hover and keyboard
+
+**Context.** Step 6.2: a population chart under the dish, updated while the simulation runs,
+showing when timeline events happened.
+
+**Decision.**
+- **No charting library.** One kind of chart (lines over time), in the dish's visual style,
+  redrawn 4 times a second: ~200 lines of canvas code (`render/chart.ts`) we fully understand,
+  and that bend easily (event bands). Revisit if we need many chart kinds.
+- **Three layers, as for the dish.** `render/chart.ts` is generic (series of numbers, bands);
+  `render/historyCharts.ts` decides which history columns become which lines; `ui/TimeChart.tsx`
+  owns the canvas, legend and hover; `ui/StatsPanel.tsx` pulls the history every 250 ms.
+  Unlike the dish, a chart changes rarely, so plain React state + an effect redraw is enough.
+- **What's drawn.** Organisms as a line with a faint min–max wash (the range within each history
+  row); food as a line. One y axis: both are counts. Timeline events become shaded **bands**,
+  cool for scarcity (×< 1), warm for plenty (×> 1), labelled; a return to ×1 isn't shaded.
+  Only events that have happened appear.
+- **Colours were validated, not eyeballed**: organisms `#9887ef`, food `#2fb07c` (a darker step of
+  the pellets' green), against the dish surface `#111821`: readable lightness for a dark background,
+  ΔE ≥ 17 even under colour-blindness simulation. Text always uses text colours; series are keyed by
+  a short line in the legend and readout.
+- **Hover.** A crosshair snaps to the nearest row and a readout lists every series there (values
+  first). The mouse remembers a *pixel* (the crosshair stays under a still pointer while the axis
+  rescales); the keyboard (focus, ←/→, Home/End) remembers a *tick* (it stays on the chosen moment
+  while rows merge).
+
+**Not yet.** A table view of the values (for screen readers and exact reading); a CSV export would
+cover both.

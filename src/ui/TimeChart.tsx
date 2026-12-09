@@ -1,0 +1,143 @@
+import { useEffect, useRef, useState } from 'react'
+import { drawChart, nearestIndex, plotArea, xDomain, type ChartData } from '../render/chart.ts'
+
+const ticksFormat = new Intl.NumberFormat('en')
+
+/** The hovered point, as the mouse or the keyboard chose it (see TimeChart). */
+type Hover = { by: 'pointer'; px: number } | { by: 'keyboard'; tick: number } | null
+
+/**
+ * One chart over time: a title, a legend, the canvas, and a hover readout.
+ *
+ * Unlike the dish, a chart only changes a few times a second, so plain React fits: the data and the
+ * hovered point are state, and an effect redraws the canvas when either changes.
+ *
+ * Hover: a crosshair snaps to the nearest point; the readout lists every series there. What is
+ * remembered depends on who points (the chart rescales as the run grows, and rows merge):
+ *   - the mouse: a position in pixels, so the crosshair stays under a pointer that holds still;
+ *   - the keyboard (focus the chart, ←/→, Home/End; Escape hides): a tick, so the crosshair stays on
+ *     the moment chosen. Not an index: when rows merge, indices shift, ticks don't.
+ */
+export function TimeChart({ title, data }: { title: string; data: ChartData }) {
+  const canvasRef = useRef<HTMLCanvasElement>(null)
+  const [size, setSize] = useState({ width: 0, height: 0 })
+  const [hoverAt, setHoverAt] = useState<Hover>(null)
+
+  // Follow the canvas's on-page size.
+  useEffect(() => {
+    const canvas = canvasRef.current
+    if (!canvas) return
+    const observer = new ResizeObserver(() => setSize({ width: canvas.clientWidth, height: canvas.clientHeight }))
+    observer.observe(canvas)
+    return () => observer.disconnect()
+  }, [])
+
+  /** The x value (tick) under a pointer position, in CSS pixels from the canvas's left edge. */
+  const xAt = (offsetX: number): number => {
+    const area = plotArea(size.width, size.height)
+    const t = (offsetX - area.left) / area.width
+    return Math.min(1, Math.max(0, t)) * xDomain(data)
+  }
+
+  const hover =
+    hoverAt === null ? null : nearestIndex(data.x, hoverAt.by === 'pointer' ? xAt(hoverAt.px) : hoverAt.tick)
+
+  // Redraw whenever the data, the size or the hovered point changes.
+  useEffect(() => {
+    const canvas = canvasRef.current
+    const ctx = canvas?.getContext('2d')
+    if (!canvas || !ctx || size.width === 0) return
+    const dpr = window.devicePixelRatio
+    canvas.width = Math.round(size.width * dpr)
+    canvas.height = Math.round(size.height * dpr)
+    drawChart(ctx, data, size.width, size.height, dpr, hover)
+  }, [data, size, hover])
+
+  const onKeyDown = (event: React.KeyboardEvent) => {
+    const last = data.x.length - 1
+    if (last < 0) return
+    const moves: Record<string, number> = {
+      ArrowLeft: Math.max(0, (hover ?? last + 1) - 1),
+      ArrowRight: Math.min(last, (hover ?? last - 1) + 1),
+      Home: 0,
+      End: last,
+    }
+    if (event.key in moves) {
+      event.preventDefault()
+      setHoverAt({ by: 'keyboard', tick: data.x[moves[event.key]] })
+    } else if (event.key === 'Escape') {
+      setHoverAt(null)
+    }
+  }
+
+  // Readout position: beside the crosshair, flipped to its left on the right half of the chart.
+  let readout = null
+  if (hover !== null && hover >= 0 && size.width > 0) {
+    const area = plotArea(size.width, size.height)
+    const x = area.left + (data.x[hover] / xDomain(data)) * area.width
+    const onRight = x > size.width / 2
+    const tick = data.x[hover]
+    const band = data.bands.find((b) => tick >= b.from && tick < b.to)
+    readout = (
+      <div
+        className="chart-readout"
+        style={onRight ? { right: size.width - x + 12 } : { left: x + 12 }}
+        aria-live="polite"
+      >
+        <div className="chart-readout-title">
+          Tick {ticksFormat.format(tick)}
+          {band && <span className="muted"> · {band.label}</span>}
+        </div>
+        {data.series.map((s) => {
+          const v = s.values[hover]
+          return (
+            <div key={s.label} className="chart-readout-row">
+              <span className="line-key" style={{ background: s.color }} />
+              <strong>{Number.isNaN(v) ? '–' : Math.round(v)}</strong>
+              <span className="muted">
+                {s.label}
+                {s.low && s.high && ` (${s.low[hover]}–${s.high[hover]})`}
+              </span>
+            </div>
+          )
+        })}
+      </div>
+    )
+  }
+
+  const latest = data.x.length - 1
+  const summary = data.series
+    .map((s) => `${s.label} ${latest >= 0 ? Math.round(s.values[latest]) : 'none'}`)
+    .join(', ')
+
+  return (
+    <figure className="time-chart">
+      <figcaption className="time-chart-header">
+        <span className="time-chart-title">{title}</span>
+        {/* Legend: a line key per series (the chart draws lines), names in text colour. */}
+        <span className="time-chart-legend">
+          {data.series.map((s) => (
+            <span key={s.label}>
+              <span className="line-key" style={{ background: s.color }} />
+              {s.label}
+            </span>
+          ))}
+        </span>
+      </figcaption>
+      <div className="time-chart-body">
+        <canvas
+          ref={canvasRef}
+          className="time-chart-canvas"
+          tabIndex={0}
+          role="img"
+          aria-label={`${title} over time. Latest: ${summary}. Use the arrow keys to read past values.`}
+          onPointerMove={(e) => setHoverAt({ by: 'pointer', px: e.nativeEvent.offsetX })}
+          onPointerLeave={() => setHoverAt(null)}
+          onBlur={() => setHoverAt(null)}
+          onKeyDown={onKeyDown}
+        />
+        {readout}
+      </div>
+    </figure>
+  )
+}
