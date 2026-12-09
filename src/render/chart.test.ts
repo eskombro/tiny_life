@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { nearestIndex, niceTicks, tickFormatter, yTicks, type ChartData } from './chart.ts'
+import { nearestIndex, niceTicks, niceTicksWithin, tickFormatter, yAxis, type ChartData } from './chart.ts'
 
 describe('niceTicks', () => {
   it('uses round steps of 1, 2 or 5 × a power of ten, and goes past the max', () => {
@@ -40,14 +40,30 @@ describe('nearestIndex', () => {
   })
 })
 
-describe('yTicks', () => {
-  it('reaches above every value and range high, ignoring NaN', () => {
+describe('niceTicksWithin', () => {
+  it('puts round ticks inside a fixed range, without going past it', () => {
+    expect(niceTicksWithin(0.5, 3, 3)).toEqual([1, 2, 3])
+    expect(niceTicksWithin(40, 200, 4)).toEqual([50, 100, 150, 200])
+    expect(niceTicksWithin(0.5, 2, 3)).toEqual([0.5, 1, 1.5, 2])
+  })
+})
+
+describe('yAxis', () => {
+  it('uses the fixed range when there is one', () => {
+    const data: ChartData = { x: [0], series: [], bands: [], yRange: [10, 120] }
+    const axis = yAxis(data, 120)
+    expect([axis.min, axis.max]).toEqual([10, 120])
+    expect(axis.ticks.every((t) => t >= 10 && t <= 120)).toBe(true)
+  })
+
+  it('otherwise reaches above every value and range high, ignoring NaN', () => {
     const data: ChartData = {
       x: [0, 1],
       series: [{ label: 'a', color: '#000', values: [10, NaN], low: [5, 5], high: [120, 30] }],
       bands: [],
     }
-    const ticks = yTicks(data, 120)
-    expect(ticks[ticks.length - 1]).toBeGreaterThanOrEqual(120)
+    const axis = yAxis(data, 120)
+    expect(axis.min).toBe(0)
+    expect(axis.max).toBeGreaterThanOrEqual(120)
   })
 })

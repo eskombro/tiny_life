@@ -589,3 +589,59 @@ input[type='range']:focus-visible {
   text-align: right;
   color: var(--fg);
 }
+
+.time-chart-note {
+  font-size: 11px;
+}
+
+/* Tabs above the charts: Population | Traits. */
+.stats-tabs {
+  display: flex;
+  gap: 2px;
+  margin-bottom: 6px;
+}
+
+.stats-tabs button {
+  font: inherit;
+  font-size: 12px;
+  color: var(--muted);
+  background: none;
+  border: none;
+  border-bottom: 2px solid transparent;
+  padding: 2px 8px 4px;
+  cursor: pointer;
+}
+
+.stats-tabs button:hover {
+  color: var(--fg);
+}
+
+.stats-tabs button.active {
+  color: var(--fg);
+  border-bottom-color: var(--accent);
+}
+
+/* Small multiples: one chart per trait, side by side, sharing the time axis. */
+.stats-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.stats-note {
+  margin-left: auto;
+  align-self: center;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+/* In a small chart, the title wins and the note gives way (cut with …) when space runs out. */
+.stats-grid .time-chart-header {
+  gap: 8px;
+  white-space: nowrap;
+}
+
+.stats-grid .time-chart-note {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

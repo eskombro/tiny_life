@@ -460,3 +460,28 @@ showing when timeline events happened.
 
 **Not yet.** A table view of the values (for screen readers and exact reading); a CSV export would
 cover both.
+
+**6.3 — Trait charts: small multiples on fixed axes.**
+- Traits have different units (speed ≈ 2, vision ≈ 80), so they can't share a y axis (two scales
+  on one chart mislead). Instead: **small multiples**, one chart per tracked trait, side by side,
+  sharing the time axis and the event bands. Each shows the mean of the living (line) and ±1
+  standard deviation (wash).
+- **Fixed y axes: the trait's whole genetic range** (`GENE_DEFS` min–max). The axis never jumps as
+  data arrives, and a chart reads as "where the population sits among everything genes allow".
+- The charts share the strip with the population chart, as tabs, so the dish keeps its size and
+  switching never changes the layout's height.
+- `ChartData` gained `yRange` (fixed axis) and per-series `format` (speed needs decimals); series
+  are clipped to the plot, so a ±sd wash can't spill past a fixed axis.
+
+**What the charts showed, then measured** (10 seeds, 15,000 ticks, Balanced vs Famine):
+
+| | Balanced | Famine |
+|---|---|---|
+| Speed, median of the 10 means | 2.04 | 2.09 |
+| Speed spread (sd), median | 0.27 | **0.15** |
+
+In the browser one famine world ended near maximum speed and another (seed 1) slow, so the
+famine doesn't push speed in one direction. What it does, consistently, is **narrow** the
+population, because a handful of survivors found everyone who comes after. *Which* traits those
+survivors happened to have is largely chance: **genetic drift** rather than selection. Telling the
+two apart takes many seeds, which is what headless runs are for.

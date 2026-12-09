@@ -3,7 +3,9 @@ import { DEFAULT_CONFIG } from '../sim/config.ts'
 import { History } from '../sim/history.ts'
 import { findScenario } from '../sim/scenarios.ts'
 import { createWorld, step } from '../sim/world.ts'
-import { column, eventBands, populationChart, rowTicks } from './historyCharts.ts'
+import { GENE_DEFS } from '../sim/genome.ts'
+import { STAT } from '../sim/stats.ts'
+import { column, eventBands, populationChart, rowTicks, traitCharts } from './historyCharts.ts'
 
 function historyOf(config = DEFAULT_CONFIG, ticks = 100) {
   const world = createWorld(config, 1)
@@ -47,5 +49,20 @@ describe('history → chart data', () => {
   it('shows only the events that have happened', () => {
     const famine = findScenario('famine').config
     expect(populationChart(historyOf(famine, 50)).bands).toEqual([])
+  })
+
+  it('charts each tracked trait as a mean with a ±1 sd wash, on the gene\'s full range', () => {
+    const h = historyOf()
+    const charts = traitCharts(h)
+    expect(charts.map((c) => c.trait)).toEqual(['speed', 'vision', 'metabolism', 'reproductionThreshold'])
+    const speed = charts[0].data
+    expect(speed.yRange).toEqual([GENE_DEFS.speed.min, GENE_DEFS.speed.max])
+    const s = speed.series[0]
+    const mean = h.rows[STAT.speed]
+    const sd = h.rows[STAT.speedSd]
+    expect(s.values[0]).toBe(mean)
+    expect(s.low![0]).toBeCloseTo(mean - sd)
+    expect(s.high![0]).toBeCloseTo(mean + sd)
+    expect(s.format!(1.234)).toBe('1.23')
   })
 })

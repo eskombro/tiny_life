@@ -3,8 +3,9 @@
  * lines, in which colours, and which timeline events become shaded bands.
  */
 
+import { GENE_DEFS } from '../sim/genome.ts'
 import type { HistoryData } from '../sim/history.ts'
-import { STAT, type StatName } from '../sim/stats.ts'
+import { STAT, TRACKED_TRAITS, type StatName, type TrackedTrait } from '../sim/stats.ts'
 import type { ChartBand, ChartData } from './chart.ts'
 
 /**
@@ -63,4 +64,55 @@ export function populationChart(history: HistoryData): ChartData {
     ],
     bands: eventBands(history, end),
   }
+}
+
+/** How each tracked trait is titled and written. */
+const TRAIT_LABELS: Record<TrackedTrait, { title: string; unit: string; decimals: number }> = {
+  speed: { title: 'Speed', unit: 'distance per tick', decimals: 2 },
+  vision: { title: 'Vision', unit: 'radius', decimals: 0 },
+  metabolism: { title: 'Metabolism', unit: 'energy burn ×', decimals: 2 },
+  reproductionThreshold: { title: 'Reproduction threshold', unit: 'energy', decimals: 0 },
+}
+
+export interface TraitChart {
+  trait: TrackedTrait
+  title: string
+  unit: string
+  data: ChartData
+}
+
+/**
+ * One chart per tracked trait: the population's mean, with a wash one standard deviation either side
+ * (where about two thirds of the population sits). The y axis is the trait's whole possible range
+ * (from the gene table), so the charts show where the population sits among everything genes allow,
+ * and a narrowing wash shows diversity being lost.
+ */
+export function traitCharts(history: HistoryData): TraitChart[] {
+  const x = rowTicks(history)
+  const bands = eventBands(history, x.length > 0 ? x[x.length - 1] : 0)
+  return TRACKED_TRAITS.map((trait) => {
+    const { title, unit, decimals } = TRAIT_LABELS[trait]
+    const mean = column(history, trait)
+    const sd = column(history, `${trait}Sd`)
+    return {
+      trait,
+      title,
+      unit,
+      data: {
+        x,
+        bands,
+        yRange: [GENE_DEFS[trait].min, GENE_DEFS[trait].max],
+        series: [
+          {
+            label: 'mean',
+            color: SERIES_COLORS.organisms,
+            values: mean,
+            low: mean.map((m, i) => m - sd[i]),
+            high: mean.map((m, i) => m + sd[i]),
+            format: (v: number) => v.toFixed(decimals),
+          },
+        ],
+      },
+    }
+  })
 }

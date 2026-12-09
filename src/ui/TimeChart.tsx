@@ -1,7 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
-import { drawChart, nearestIndex, plotArea, xDomain, type ChartData } from '../render/chart.ts'
+import { drawChart, nearestIndex, plotArea, xDomain, type ChartData, type ChartSeries } from '../render/chart.ts'
 
 const ticksFormat = new Intl.NumberFormat('en')
+
+/** How a series writes its values: its own format, or rounded. NaN (no organisms) is a dash. */
+function formatOf(series: ChartSeries): (v: number) => string {
+  const f = series.format ?? ((v: number) => String(Math.round(v)))
+  return (v) => (Number.isNaN(v) ? '–' : f(v))
+}
 
 /** The hovered point, as the mouse or the keyboard chose it (see TimeChart). */
 type Hover = { by: 'pointer'; px: number } | { by: 'keyboard'; tick: number } | null
@@ -18,7 +24,7 @@ type Hover = { by: 'pointer'; px: number } | { by: 'keyboard'; tick: number } | 
  *   - the keyboard (focus the chart, ←/→, Home/End; Escape hides): a tick, so the crosshair stays on
  *     the moment chosen. Not an index: when rows merge, indices shift, ticks don't.
  */
-export function TimeChart({ title, data }: { title: string; data: ChartData }) {
+export function TimeChart({ title, note, data }: { title: string; note?: string; data: ChartData }) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const [size, setSize] = useState({ width: 0, height: 0 })
   const [hoverAt, setHoverAt] = useState<Hover>(null)
@@ -89,14 +95,14 @@ export function TimeChart({ title, data }: { title: string; data: ChartData }) {
           {band && <span className="muted"> · {band.label}</span>}
         </div>
         {data.series.map((s) => {
-          const v = s.values[hover]
+          const f = formatOf(s)
           return (
             <div key={s.label} className="chart-readout-row">
               <span className="line-key" style={{ background: s.color }} />
-              <strong>{Number.isNaN(v) ? '–' : Math.round(v)}</strong>
+              <strong>{f(s.values[hover])}</strong>
               <span className="muted">
                 {s.label}
-                {s.low && s.high && ` (${s.low[hover]}–${s.high[hover]})`}
+                {s.low && s.high && ` (${f(s.low[hover])}–${f(s.high[hover])})`}
               </span>
             </div>
           )
@@ -107,22 +113,27 @@ export function TimeChart({ title, data }: { title: string; data: ChartData }) {
 
   const latest = data.x.length - 1
   const summary = data.series
-    .map((s) => `${s.label} ${latest >= 0 ? Math.round(s.values[latest]) : 'none'}`)
+    .map((s) => `${s.label} ${latest >= 0 ? formatOf(s)(s.values[latest]) : 'none'}`)
     .join(', ')
 
   return (
     <figure className="time-chart">
       <figcaption className="time-chart-header">
         <span className="time-chart-title">{title}</span>
-        {/* Legend: a line key per series (the chart draws lines), names in text colour. */}
-        <span className="time-chart-legend">
-          {data.series.map((s) => (
-            <span key={s.label}>
-              <span className="line-key" style={{ background: s.color }} />
-              {s.label}
-            </span>
-          ))}
-        </span>
+        {/* Legend: a line key per series (the chart draws lines), names in text colour. A single
+            series needs none: the title says what it is, and an optional note says how to read it. */}
+        {data.series.length > 1 ? (
+          <span className="time-chart-legend">
+            {data.series.map((s) => (
+              <span key={s.label}>
+                <span className="line-key" style={{ background: s.color }} />
+                {s.label}
+              </span>
+            ))}
+          </span>
+        ) : (
+          note && <span className="time-chart-note">{note}</span>
+        )}
       </figcaption>
       <div className="time-chart-body">
         <canvas

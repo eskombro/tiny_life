@@ -25,6 +25,8 @@ export interface ChartSeries {
   /** Optional range around the line (e.g. min–max), drawn as a faint wash. */
   low?: ArrayLike<number>
   high?: ArrayLike<number>
+  /** How to write a value in the readout. Default: rounded to a whole number. */
+  format?: (v: number) => string
 }
 
 /** A shaded period, e.g. a famine. `tone` picks the colour: scarce = cool, plenty = warm. */
@@ -40,6 +42,18 @@ export interface ChartData {
   x: ArrayLike<number>
   series: ChartSeries[]
   bands: ChartBand[]
+  /**
+   * A fixed y range, e.g. a trait's full possible range. Without it, y goes from 0 to a round
+   * number above the highest value, and grows with the data.
+   */
+  yRange?: readonly [number, number]
+}
+
+/** The y axis: the range it covers, and where its gridlines go. */
+export interface YAxis {
+  min: number
+  max: number
+  ticks: number[]
 }
 
 /** Where the plot sits inside the canvas, in CSS pixels. */
@@ -73,18 +87,34 @@ export function plotArea(width: number, height: number): PlotArea {
   }
 }
 
+/** A round step (1, 2 or 5 × a power of ten) that cuts `range` into at most `maxSteps` steps. */
+function niceStep(range: number, maxSteps: number): number {
+  const rough = range / Math.max(1, maxSteps)
+  const magnitude = 10 ** Math.floor(Math.log10(rough))
+  const n = rough / magnitude
+  return (n <= 1 ? 1 : n <= 2 ? 2 : n <= 5 ? 5 : 10) * magnitude
+}
+
+/** Rounds away float noise: 0.1 + 0.2 = 0.30000000000000004 would otherwise become a tick label. */
+const clean = (t: number) => Math.round(t * 1e6) / 1e6
+
 /**
- * Round axis ticks from 0 to at least `max`: steps of 1, 2 or 5 × a power of ten, at most `maxTicks`
- * steps. Returns the ticks; the last one is the axis's top. E.g. (237, 4) → [0, 100, 200, 300].
+ * Round axis ticks from 0 to at least `max`, at most `maxTicks` steps. The last one is the axis's
+ * top. E.g. (237, 4) → [0, 100, 200, 300].
  */
 export function niceTicks(max: number, maxTicks: number): number[] {
   if (!(max > 0)) return [0, 1]
-  const rough = max / Math.max(1, maxTicks)
-  const magnitude = 10 ** Math.floor(Math.log10(rough))
-  const n = rough / magnitude
-  const step = (n <= 1 ? 1 : n <= 2 ? 2 : n <= 5 ? 5 : 10) * magnitude
+  const step = niceStep(max, maxTicks)
   const ticks: number[] = []
-  for (let t = 0; t < max + step - 1e-9; t += step) ticks.push(Math.round(t * 1e6) / 1e6)
+  for (let t = 0; t < max + step - 1e-9; t += step) ticks.push(clean(t))
+  return ticks
+}
+
+/** Round ticks inside a fixed range [min, max], e.g. (0.5, 3, 3) → [1, 2, 3]. */
+export function niceTicksWithin(min: number, max: number, maxTicks: number): number[] {
+  const step = niceStep(max - min, maxTicks)
+  const ticks: number[] = []
+  for (let t = Math.ceil(min / step - 1e-9) * step; t <= max + 1e-9; t += step) ticks.push(clean(t))
   return ticks
 }
 
@@ -114,8 +144,16 @@ export function xDomain(data: ChartData): number {
   return Math.max(1, data.x.length > 0 ? data.x[data.x.length - 1] : 0)
 }
 
-/** The y axis ticks: from 0 to above every value (and every range high) of every series. */
-export function yTicks(data: ChartData, plotHeight: number): number[] {
+/**
+ * The y axis: the fixed range if the data has one, otherwise from 0 to a round number above every
+ * value (and every range high) of every series.
+ */
+export function yAxis(data: ChartData, plotHeight: number): YAxis {
+  const maxTicks = Math.max(2, Math.floor(plotHeight / 30))
+  if (data.yRange) {
+    const [min, max] = data.yRange
+    return { min, max, ticks: niceTicksWithin(min, max, maxTicks) }
+  }
   let max = 0
   for (const s of data.series) {
     for (const arr of [s.values, s.high]) {
@@ -123,7 +161,8 @@ export function yTicks(data: ChartData, plotHeight: number): number[] {
       for (let i = 0; i < arr.length; i++) if (arr[i] > max) max = arr[i]
     }
   }
-  return niceTicks(max, Math.max(2, Math.floor(plotHeight / 30)))
+  const ticks = niceTicks(max, maxTicks)
+  return { min: 0, max: ticks[ticks.length - 1], ticks }
 }
 
 /**
@@ -145,10 +184,9 @@ export function drawChart(
 
   const area = plotArea(width, height)
   const xMax = xDomain(data)
-  const yt = yTicks(data, area.height)
-  const yMax = yt[yt.length - 1]
+  const axis = yAxis(data, area.height)
   const px = (x: number) => area.left + (x / xMax) * area.width
-  const py = (y: number) => area.top + area.height - (y / yMax) * area.height
+  const py = (y: number) => area.top + area.height - ((y - axis.min) / (axis.max - axis.min)) * area.height
 
   // Event bands, behind everything, each labelled at its top-left if the label fits.
   for (const band of data.bands) {
@@ -164,20 +202,25 @@ export function drawChart(
     }
   }
 
-  // Gridlines and y labels. The 0 line is the baseline, a step stronger.
-  const yLabel = tickFormatter(yMax)
-  ctx.textAlign = 'right'
-  for (const t of yt) {
-    const y = Math.round(py(t)) + 0.5 // +0.5: a 1 px line centred on a pixel stays crisp
-    ctx.strokeStyle = t === 0 ? CHART_COLORS.baseline : CHART_COLORS.grid
+  // Gridlines and y labels, then the baseline (the bottom of the axis), a step stronger.
+  // +0.5: a 1 px line centred on a pixel stays crisp.
+  const hairline = (y: number, color: string) => {
+    ctx.strokeStyle = color
     ctx.lineWidth = 1
     ctx.beginPath()
     ctx.moveTo(area.left, y)
     ctx.lineTo(area.left + area.width, y)
     ctx.stroke()
-    ctx.fillStyle = CHART_COLORS.text
+  }
+  const yLabel = tickFormatter(axis.max)
+  ctx.textAlign = 'right'
+  ctx.fillStyle = CHART_COLORS.text
+  for (const t of axis.ticks) {
+    const y = Math.round(py(t)) + 0.5
+    if (t !== axis.min) hairline(y, CHART_COLORS.grid)
     ctx.fillText(yLabel(t), area.left - 6, y)
   }
+  hairline(Math.round(py(axis.min)) + 0.5, CHART_COLORS.baseline)
 
   // X labels, under the baseline. Ticks are simulation ticks.
   const xt = niceTicks(xMax, Math.max(2, Math.floor(area.width / 70)))
@@ -186,9 +229,15 @@ export function drawChart(
   ctx.fillStyle = CHART_COLORS.text
   for (const t of xt) if (t <= xMax) ctx.fillText(xLabel(t), px(t), area.top + area.height + 11)
 
-  // Series: the range wash first, then the line, so lines are never covered by a wash.
+  // Series: the range wash first, then the line, so lines are never covered by a wash. Clipped to
+  // the plot (plus room for the line's width), so a wash wider than a fixed range stays inside.
+  ctx.save()
+  ctx.beginPath()
+  ctx.rect(area.left, area.top - 2, area.width, area.height + 4)
+  ctx.clip()
   for (const s of data.series) if (s.low && s.high) drawRange(ctx, data.x, s.low, s.high, s.color, px, py)
   for (const s of data.series) drawLine(ctx, data.x, s.values, s.color, px, py)
+  ctx.restore()
 
   // Hover: a crosshair at the point, and a dot on each series, ringed with the surface colour.
   if (hover !== null && hover >= 0 && hover < data.x.length) {
