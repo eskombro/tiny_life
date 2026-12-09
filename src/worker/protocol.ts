@@ -61,9 +61,18 @@ export interface Selection {
   details: OrganismDetails | null
 }
 
+/**
+ * How the simulation is running right now. Sent with each snapshot, so the page can play snapshots
+ * back smoothly (render/interpolation.ts) without guessing the speed from their arrival times.
+ */
+export interface RunState {
+  ticksPerSecond: number
+  paused: boolean
+}
+
 /** Worker → page. The seed is in each reply (it changes when an extinct world restarts). */
 export type FromWorker =
-  | { type: 'snapshot'; snapshot: Snapshot; selection: Selection | null }
+  | { type: 'snapshot'; snapshot: Snapshot; selection: Selection | null; run: RunState }
   | { type: 'history'; history: HistoryData }
 
 /**

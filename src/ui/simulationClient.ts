@@ -12,13 +12,15 @@
 import type { SimConfig } from '../sim/config.ts'
 import type { HistoryData } from '../sim/history.ts'
 import type { Snapshot } from '../sim/snapshot.ts'
-import type { FromWorker, Selection, ToWorker } from '../worker/protocol.ts'
+import { TICKS_PER_SECOND, type FromWorker, type RunState, type Selection, type ToWorker } from '../worker/protocol.ts'
 
 export class SimulationClient {
   /** The most recent snapshot received, or null before the first one arrives. */
   latest: Snapshot | null = null
   /** The followed organism, as of the latest snapshot (see Selection in protocol.ts). */
   selection: Selection | null = null
+  /** Speed and pause state, as of the latest snapshot. */
+  run: RunState = { ticksPerSecond: TICKS_PER_SECOND, paused: false }
   /** The latest stats history received (only arrives if someone calls requestHistory). */
   history: HistoryData | null = null
 
@@ -37,6 +39,7 @@ export class SimulationClient {
         case 'snapshot':
           this.latest = msg.snapshot
           this.selection = msg.selection
+          this.run = msg.run
           this.waitingForSnapshot = false
           break
         case 'history':

@@ -26,6 +26,15 @@ describe('createWorld', () => {
 })
 
 describe('step', () => {
+  it('keeps organisms in ascending id order (snapshots promise it: the page matches them up by id)', () => {
+    const world = createWorld(DEFAULT_CONFIG, 3)
+    for (let t = 0; t < 2000; t++) {
+      step(world)
+      const ids = world.organisms.map((o) => o.id)
+      expect(ids).toEqual([...ids].sort((a, b) => a - b))
+    }
+  })
+
   it('advances the tick counter', () => {
     expect(run(createWorld(DEFAULT_CONFIG, 1), 5).tick).toBe(5)
   })

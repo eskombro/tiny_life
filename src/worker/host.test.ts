@@ -257,6 +257,17 @@ describe('SimulationHost selection', () => {
   })
 })
 
+describe('SimulationHost run state', () => {
+  it('reports its speed and pause state with each snapshot', () => {
+    const host = new SimulationHost()
+    host.handle({ type: 'init', config: DEFAULT_CONFIG, seed: 1 })
+    expect(snapshotOf(host).run).toEqual({ ticksPerSecond: TICKS_PER_SECOND, paused: false })
+    host.handle({ type: 'setSpeed', ticksPerSecond: 240 })
+    host.handle({ type: 'setPaused', paused: true })
+    expect(snapshotOf(host).run).toEqual({ ticksPerSecond: 240, paused: true })
+  })
+})
+
 describe('SimulationHost history', () => {
   it('records from tick 0 and sends it on request', () => {
     const host = new SimulationHost()

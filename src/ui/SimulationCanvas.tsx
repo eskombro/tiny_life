@@ -1,7 +1,9 @@
 import { useEffect, useRef } from 'react'
 import { climateOf, easeClimate } from '../render/climate.ts'
 import { findOrganismAt, pickRadius, screenToWorld } from '../render/picking.ts'
+import { Playback } from '../render/interpolation.ts'
 import { fitWorld, drawWorld } from '../render/renderer.ts'
+import type { Snapshot } from '../sim/snapshot.ts'
 import type { SimulationClient } from './simulationClient.ts'
 
 /**
@@ -9,8 +11,9 @@ import type { SimulationClient } from './simulationClient.ts'
  * Every frame is plain TypeScript: no React state, no re-renders.
  *
  * The simulation runs in a Web Worker (docs/decisions.md, D14). Each frame this component:
- *   1. asks the client for a fresh snapshot (it sends a request only if none is in flight), and
- *   2. draws the latest snapshot received so far.
+ *   1. asks the client for a fresh snapshot (it sends a request only if none is in flight),
+ *   2. hands any new snapshot to the playback, and
+ *   3. draws the moment the playback chooses: between two snapshots, slightly in the past (D22).
  * Clicking an organism selects it for the inspector; clicking empty space deselects.
  */
 export function SimulationCanvas({ client }: { client: SimulationClient }) {
@@ -31,9 +34,15 @@ export function SimulationCanvas({ client }: { client: SimulationClient }) {
     observer.observe(canvas)
     resize()
 
-    /** The id of the organism under the mouse, found in the latest snapshot (the one on screen). */
+    // Snapshots are played back smoothly, slightly in the past (see render/interpolation.ts).
+    const playback = new Playback()
+    let lastPushed: Snapshot | null = null
+    /** What is on screen right now: NOT client.latest, but the blended moment playback chose. */
+    let shown: Snapshot | null = null
+
+    /** The id of the organism under the mouse, found in what is on screen (where the user aims). */
     const organismAt = (event: MouseEvent): number | null => {
-      const snap = client.latest
+      const snap = shown
       if (!snap) return null
       const viewport = fitWorld(canvas.clientWidth, canvas.clientHeight, snap.width, snap.height)
       const p = screenToWorld(viewport, event.offsetX, event.offsetY)
@@ -58,8 +67,14 @@ export function SimulationCanvas({ client }: { client: SimulationClient }) {
     let frameId = 0
     const frame = (now: number) => {
       client.requestSnapshot()
-      // Draw every frame, even if no new snapshot has arrived: the canvas may have been resized.
-      const snap = client.latest
+      if (client.latest && client.latest !== lastPushed) {
+        playback.push(client.latest)
+        lastPushed = client.latest
+      }
+      // Draw every frame, even if no new snapshot has arrived: playback moves on, and the canvas may
+      // have been resized.
+      shown = playback.frame(now, client.run.ticksPerSecond, client.run.paused)
+      const snap = shown
       if (snap) {
         const target = climateOf(snap.foodFactor)
         climate = climate === null ? target : easeClimate(climate, target, now - lastFrame)

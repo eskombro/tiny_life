@@ -504,3 +504,31 @@ colours. The same condition should look the same everywhere.
   page, in real time, and never reaches the simulation, whose food factor changes at an exact tick.
 - `drawWorld` now takes an options object (`selectedId`, `climate`) rather than more positional
   arguments.
+
+## D22 — Smooth motion: snapshots are played back slightly in the past, blended
+
+**Context.** Step 7.2. Ticks don't line up with screen frames: at ½× organisms moved on every other
+frame (0, 0.5, 0, 0.5… units), and at 1× the worker's timer drifting against the frames gave 0 or 2
+ticks per frame. Motion stuttered.
+
+**Decision** (`render/interpolation.ts`, the technique networked games use):
+- The page keeps a few recent snapshots and its own continuous **playback tick**, advancing at the
+  simulation's speed but ~1 tick + 25 ms behind the newest snapshot. Each frame it draws the world
+  between the two snapshots around the playback tick. Measured in the browser at ½×: 0.26 units on
+  every one of 90 frames, never still.
+- **Matching organisms by id in one pass.** Snapshot rows are in ascending id order (survivors keep
+  their order, newborns get the next ids and go last), now a tested guarantee of the engine. Blending
+  walks both snapshots at once: positions interpolated, headings the short way round, newborns shown
+  where they are, the dead dropped. Food comes from the older snapshot, so a pellet stays until its
+  eater reaches it.
+- **Drift correction with a dead zone.** The "newest minus delay" target jumps whenever a snapshot
+  arrives; steering at every jump added a 4% wobble. Inside a dead zone (40% of the delay) playback
+  simply runs at speed; only drift beyond it is corrected, gently. Big gaps (tab in the background)
+  are closed at once. Paused: the newest snapshot is shown exactly, so Step shows each tick.
+- **The speed comes from the worker**: each snapshot reply carries `run: { ticksPerSecond, paused }`,
+  rather than the page guessing the speed from arrival times.
+- **Picking uses what's on screen** (the blended snapshot), not the newest one: the user aims at
+  what they see.
+
+**Cost.** What you see is always ~25–40 ms behind the simulation. Invisible in practice; and nothing
+in the simulation changes: like the climate's easing, it's presentation only.

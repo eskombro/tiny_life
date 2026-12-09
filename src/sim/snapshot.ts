@@ -13,6 +13,8 @@
  *                   └──── organism 0 ─────┘    └──── organism 1 ─────┘
  *
  * Field i of organism n is at `organisms[n * ORG.stride + i]`; ORG names the offsets.
+ * Rows are in ascending id order (survivors keep their order, newborns get the next ids and go last),
+ * so two snapshots can be matched organism by organism in one pass (see render/interpolation.ts).
  * The snapshot only carries what readers need. Adding a field = one line in ORG + one in takeSnapshot.
  */
 

@@ -36,7 +36,12 @@ export class SimulationHost {
       case 'requestSnapshot':
         // Messages arrive in the order they were sent, so 'init' always comes first in practice.
         if (!this.world) return null
-        return { type: 'snapshot', snapshot: takeSnapshot(this.world), selection: this.updateSelection() }
+        return {
+          type: 'snapshot',
+          snapshot: takeSnapshot(this.world),
+          selection: this.updateSelection(),
+          run: { ticksPerSecond: this.clock.ticksPerSecond, paused: this.paused },
+        }
       case 'requestHistory':
         if (!this.world) return null
         return { type: 'history', history: this.history.export(this.world) }
