@@ -4,6 +4,8 @@ An open-source, browser-based artificial-life simulator where small organisms co
 
 Live at **[tinylife.esklab.com](https://tinylife.esklab.com)**.
 
+![Organisms of many families swimming in the dish, chasing food pellets](docs/media/tiny-life.gif)
+
 # Main features and functionalities
 
 - A start window over an empty dish: the title, one line about the project, and a Create life button, with an Advanced fold for the seed and the starting population.
@@ -29,6 +31,7 @@ src/
   main.tsx  App entry point
 docs/
   decisions.md   Log of design decisions and their rationale
+  media/         The README's recording (tiny-life.gif)
 og-image/
   card.html, card.ts   The link-preview card, drawn with the app's renderer
   generate.ts          Photographs it into public/og-image.jpg (npm run og-image)
