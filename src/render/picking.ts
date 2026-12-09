@@ -4,21 +4,7 @@
  */
 
 import { ORG, type Snapshot } from '../sim/snapshot.ts'
-import type { Viewport } from './renderer.ts'
-
-/**
- * The inverse of the renderer's transform. Drawing maps world → screen with
- *   screen = offset + world × scale
- * so a click maps back with
- *   world = (screen − offset) / scale
- * (`x`, `y` in CSS pixels relative to the canvas, e.g. a mouse event's offsetX / offsetY.)
- */
-export function screenToWorld(viewport: Viewport, x: number, y: number): { x: number; y: number } {
-  return {
-    x: (x - viewport.offsetX) / viewport.scale,
-    y: (y - viewport.offsetY) / viewport.scale,
-  }
-}
+import type { Viewport } from './viewport.ts'
 
 /**
  * The id of the organism closest to (x, y) in world units, if it lies within `maxDistance`;

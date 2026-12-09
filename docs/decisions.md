@@ -561,7 +561,7 @@ organisms (a disc, a tail, a dark nucleus) were functional but not endearing.
 exist, and the dish deserves the whole screen. No zoom, by choice.
 
 **Decision.**
-- **Same components, two layouts**, switched in `App` by `useMediaQuery('(max-width: 800px)')`
+- **Same components, two layouts**, switched in `App` by `useMediaQuery('(max-width: 800px), (max-height: 500px)')` (short: a phone held sideways)
   (built on React's `useSyncExternalStore`, the hook for reading state that lives outside React).
 - **Narrow:** the dish fills the screen. Two round 44 px buttons float over it: play/pause and
   the menu. The menu is a bottom sheet: run controls on top, then tabs (Charts | Scenario |
@@ -577,5 +577,25 @@ exist, and the dish deserves the whole screen. No zoom, by choice.
   dragging along them while vertical swipes still scroll (`touch-action: pan-y`); no double-tap zoom;
   safe-area insets keep buttons clear of notches and home bars (`viewport-fit=cover`).
 
-**Known limit.** The world is landscape (1000 × 700); in portrait the dish fills only ~40% of the
-screen's height.
+**Known limit** (fixed by D25). The world is landscape (1000 × 700); in portrait the dish filled
+only ~40% of the screen's height.
+
+## D25 — In portrait, the world is drawn turned a quarter turn
+
+**Context.** Step 8.2. A 1000 × 700 world on a phone held upright filled a strip across the middle,
+and organisms were too small for their faces.
+
+**Decision.**
+- `render/viewport.ts` owns where the world sits on screen: `fitWorld`, the world → screen matrix
+  (`viewportMatrix`, given to the canvas) and its inverse (`screenToWorld`, for picking), side by
+  side, with tests that one undoes the other, straight and turned.
+- **Turned clockwise**: world x runs down the screen, world y right to left. One canvas matrix does
+  it all: organisms, headings, tails, the selection ring follow; the HUD is drawn in screen space and
+  stays upright. The organisms are ~40% bigger, enough for faces. Presentation only.
+- **Turned when the layout is narrow and the screen is portrait**, decided by the screen, not the
+  space the dish has. Otherwise opening the menu (which leaves a wide strip above it) would turn the
+  world under your eyes. In portrait the sheet is capped at 50% of the height, which leaves the turned
+  dish about the size an unturned one would have.
+- **Landscape phones** (~850 × 390) now get the phone layout too (`max-height: 500px`), with the menu
+  as a side panel on the right: their spare space is beside the dish.
+- **Inspector on phones**: hidden while the menu is open, at most a third of the screen tall.

@@ -2,21 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { DEFAULT_CONFIG } from '../sim/config.ts'
 import { ORG, takeSnapshot } from '../sim/snapshot.ts'
 import { createWorld } from '../sim/world.ts'
-import { PICK_REACH_PX, findOrganismAt, pickRadius, screenToWorld } from './picking.ts'
-import { fitWorld } from './renderer.ts'
-
-describe('screenToWorld', () => {
-  it('undoes the renderer’s transform (world → screen → world)', () => {
-    const viewport = fitWorld(800, 600, 1000, 700)
-    for (const [wx, wy] of [[0, 0], [1000, 700], [123.4, 567.8]]) {
-      const sx = viewport.offsetX + wx * viewport.scale // what the renderer does
-      const sy = viewport.offsetY + wy * viewport.scale
-      const back = screenToWorld(viewport, sx, sy)
-      expect(back.x).toBeCloseTo(wx, 9)
-      expect(back.y).toBeCloseTo(wy, 9)
-    }
-  })
-})
+import { PICK_REACH_PX, findOrganismAt, pickRadius } from './picking.ts'
+import type { Viewport } from './viewport.ts'
 
 describe('findOrganismAt', () => {
   const snap = takeSnapshot(createWorld(DEFAULT_CONFIG, 1))
@@ -53,9 +40,9 @@ describe('findOrganismAt', () => {
 describe('pickRadius', () => {
   it('reaches PICK_REACH_PX on screen, whatever the zoom', () => {
     const snap = takeSnapshot(createWorld(DEFAULT_CONFIG, 1))
-    const zoomedOut = { scale: 0.1, offsetX: 0, offsetY: 0 }
+    const zoomedOut: Viewport = { scale: 0.1, rotated: false, left: 0, top: 0, width: 100, height: 70 }
     expect(pickRadius(snap, zoomedOut) * zoomedOut.scale).toBeCloseTo(PICK_REACH_PX)
-    const zoomedIn = { scale: 100, offsetX: 0, offsetY: 0 } // the body itself is bigger than the reach
+    const zoomedIn: Viewport = { ...zoomedOut, scale: 100 } // the body itself is bigger than the reach
     expect(pickRadius(snap, zoomedIn)).toBe(snap.organismRadius * 2)
   })
 })

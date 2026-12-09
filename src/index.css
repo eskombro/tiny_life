@@ -682,7 +682,10 @@ input[type='range']:focus-visible {
 
 .app-narrow .sim-canvas {
   flex: 1;
-  min-height: 0; /* a flex child may otherwise refuse to shrink below its content */
+  /* A flex child won't shrink below its content size, and a canvas's content size is its drawing
+     resolution (the full screen): without these, it never makes room for the menu. */
+  min-width: 0;
+  min-height: 0;
 }
 
 /* Portrait: height to spare, so a band at the top is kept for the floating buttons, and they never
@@ -690,6 +693,12 @@ input[type='range']:focus-visible {
 @media (orientation: portrait) {
   .app-narrow .sim-canvas {
     margin-top: calc(env(safe-area-inset-top) + 48px);
+  }
+
+  /* With the world turned (tall), a shorter sheet leaves the dish about the size it would have
+     unturned in the space left: opening the menu shrinks it, but doesn't make it tiny. */
+  .app-narrow .sheet {
+    max-height: 50dvh;
   }
 }
 
@@ -835,11 +844,38 @@ input[type='range']:focus-visible {
   bottom: calc(env(safe-area-inset-bottom) + 8px);
   z-index: 1;
   width: auto;
-  max-height: 45dvh;
+  max-height: 34dvh; /* a third of the screen at most: it scrolls inside, the dish stays visible */
   margin: 0;
 }
 
 /* Charts: a horizontal drag reads values (like hovering); a vertical one still scrolls. */
 .time-chart-canvas {
   touch-action: pan-y;
+}
+
+/* A phone held sideways: the spare space is beside the dish, not under it, so the menu becomes a
+   panel on the right (the dish shrinks to its left), with room at its top for the floating buttons. */
+@media (orientation: landscape) {
+  .app-narrow {
+    flex-direction: row;
+  }
+
+  .app-narrow .sheet {
+    width: min(380px, 48%);
+    max-height: none;
+    padding-top: calc(env(safe-area-inset-top) + 54px);
+    padding-right: env(safe-area-inset-right);
+    border-top: none;
+    border-left: 1px solid #263443;
+    border-radius: 16px 0 0 16px;
+    box-shadow: -8px 0 24px rgb(0 0 0 / 0.4);
+    animation-name: sheet-in;
+  }
+}
+
+@keyframes sheet-in {
+  from {
+    transform: translateX(30%);
+    opacity: 0;
+  }
 }

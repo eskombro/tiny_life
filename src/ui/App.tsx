@@ -15,8 +15,12 @@ import { useSimControls } from './useSimControls.ts'
 
 const FIRST_SCENARIO = SCENARIOS[0]
 
-/** Below this width, the phone layout: a full-screen dish, everything else in a menu. */
-const NARROW = '(max-width: 800px)'
+/**
+ * The phone layout (a full-screen dish, everything else in a menu) for narrow screens, and for short
+ * ones: a phone held sideways is ~850 px wide but only ~390 px tall, too short for the desktop layout.
+ */
+const NARROW = '(max-width: 800px), (max-height: 500px)'
+const PORTRAIT = '(orientation: portrait)'
 
 /**
  * Root component. Owns the SimulationClient (shared by everything that talks to the worker), the
@@ -39,6 +43,10 @@ export function App() {
   const controls = useSimControls(client, config)
 
   const narrow = useMediaQuery(NARROW)
+  // A phone held upright: the (landscape) world is drawn turned, to fill the screen's height (D25).
+  // Decided by the screen, not by the space the dish happens to have: opening the menu must not turn
+  // the world under your eyes.
+  const portrait = useMediaQuery(PORTRAIT)
   const [menuOpen, setMenuOpen] = useState(false)
   const [menuSection, setMenuSection] = useState('charts')
   // useCallback: the same function every render, so the menu's Escape listener isn't re-attached each time.
@@ -69,8 +77,9 @@ export function App() {
   if (narrow) {
     return (
       <main className="app app-narrow">
-        <SimulationCanvas client={client} />
-        <Inspector client={client} />
+        <SimulationCanvas client={client} rotate={portrait} />
+        {/* Hidden while the menu is open (they'd overlap); the selection itself lives in the client. */}
+        {!menuOpen && <Inspector client={client} />}
         <FloatingButtons controls={controls} menuOpen={menuOpen} onToggleMenu={() => setMenuOpen(!menuOpen)} />
         {menuOpen && (
           <MobileMenu

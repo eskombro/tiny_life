@@ -11,6 +11,7 @@
 
 import { FOOD, ORG, type Snapshot } from '../sim/snapshot.ts'
 import { climateOf, tint, toneColor, toneOf } from './climate.ts'
+import { viewportMatrix, type Viewport } from './viewport.ts'
 
 const TAU = Math.PI * 2
 
@@ -28,24 +29,6 @@ const COLORS = {
 
 /** Visual size of a food pellet, in world units. (Organism size is physical: it comes from the config.) */
 const FOOD_RADIUS = 1.2
-
-/** Where the world sits on screen, in CSS pixels. */
-export interface Viewport {
-  /** CSS pixels per world unit. */
-  scale: number
-  offsetX: number
-  offsetY: number
-}
-
-/** Scale the world to fit inside the canvas (keeping its aspect ratio) and centre it. */
-export function fitWorld(cssWidth: number, cssHeight: number, worldWidth: number, worldHeight: number, padding = 24): Viewport {
-  const scale = Math.min((cssWidth - 2 * padding) / worldWidth, (cssHeight - 2 * padding) / worldHeight)
-  return {
-    scale: Math.max(scale, 0.01),
-    offsetX: (cssWidth - worldWidth * scale) / 2,
-    offsetY: (cssHeight - worldHeight * scale) / 2,
-  }
-}
 
 export interface DrawOptions {
   /** The organism being inspected, highlighted if it is in this snapshot. */
@@ -74,9 +57,10 @@ export function drawWorld(
   ctx.fillStyle = COLORS.background
   ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height)
 
-  // 2. Switch to world units: one transform maps world -> CSS pixels -> device pixels.
-  const s = viewport.scale * dpr
-  ctx.setTransform(s, 0, 0, s, viewport.offsetX * dpr, viewport.offsetY * dpr)
+  // 2. Switch to world units: one transform maps world -> CSS pixels (perhaps turned, see viewport.ts)
+  //    -> device pixels. Everything drawn in world units follows, headings included.
+  const [a, b, c, d, e, f] = viewportMatrix(viewport)
+  ctx.setTransform(a * dpr, b * dpr, c * dpr, d * dpr, e * dpr, f * dpr)
 
   drawDish(ctx, width, height, climate)
 
@@ -329,8 +313,8 @@ const SEPARATOR = '   ·   '
 function drawHud(ctx: CanvasRenderingContext2D, snap: Snapshot, viewport: Viewport): void {
   ctx.font = '12px system-ui, -apple-system, sans-serif'
   ctx.textBaseline = 'bottom'
-  const y = viewport.offsetY - 6
-  const available = snap.width * viewport.scale
+  const y = viewport.top - 6
+  const available = viewport.width
   const tone = snap.eventLabel === null ? null : toneOf(climateOf(snap.foodFactor))
   const event = snap.eventLabel === null ? '' : `${snap.eventLabel} (food ×${snap.foodFactor})`
   const eventWidth = event ? ctx.measureText(SEPARATOR + event).width + (tone ? 13 : 0) : 0
@@ -342,7 +326,7 @@ function drawHud(ctx: CanvasRenderingContext2D, snap: Snapshot, viewport: Viewpo
     text = parts.join(SEPARATOR)
   }
 
-  let x = viewport.offsetX
+  let x = viewport.left
   ctx.fillStyle = COLORS.hud
   if (!event) {
     ctx.fillText(text, x, y)

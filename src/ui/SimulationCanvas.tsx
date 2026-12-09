@@ -1,8 +1,9 @@
 import { useEffect, useRef } from 'react'
 import { climateOf, easeClimate } from '../render/climate.ts'
-import { findOrganismAt, PICK_REACH_PX, PICK_REACH_TOUCH_PX, pickRadius, screenToWorld } from '../render/picking.ts'
+import { findOrganismAt, PICK_REACH_PX, PICK_REACH_TOUCH_PX, pickRadius } from '../render/picking.ts'
 import { Playback } from '../render/interpolation.ts'
-import { fitWorld, drawWorld } from '../render/renderer.ts'
+import { drawWorld } from '../render/renderer.ts'
+import { fitWorld, screenToWorld } from '../render/viewport.ts'
 import type { Snapshot } from '../sim/snapshot.ts'
 import type { SimulationClient } from './simulationClient.ts'
 
@@ -15,8 +16,9 @@ import type { SimulationClient } from './simulationClient.ts'
  *   2. hands any new snapshot to the playback, and
  *   3. draws the moment the playback chooses: between two snapshots, slightly in the past (D22).
  * Clicking an organism selects it for the inspector; clicking empty space deselects.
+ * `rotate`: draw the world a quarter turn round (a landscape world on a portrait phone, D25).
  */
-export function SimulationCanvas({ client }: { client: SimulationClient }) {
+export function SimulationCanvas({ client, rotate = false }: { client: SimulationClient; rotate?: boolean }) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
 
   useEffect(() => {
@@ -44,7 +46,7 @@ export function SimulationCanvas({ client }: { client: SimulationClient }) {
     const organismAt = (event: MouseEvent | PointerEvent): number | null => {
       const snap = shown
       if (!snap) return null
-      const viewport = fitWorld(canvas.clientWidth, canvas.clientHeight, snap.width, snap.height)
+      const viewport = fitWorld(canvas.clientWidth, canvas.clientHeight, snap.width, snap.height, { rotate })
       const p = screenToWorld(viewport, event.offsetX, event.offsetY)
       const touch = 'pointerType' in event && event.pointerType === 'touch'
       return findOrganismAt(snap, p.x, p.y, pickRadius(snap, viewport, touch ? PICK_REACH_TOUCH_PX : PICK_REACH_PX))
@@ -79,7 +81,7 @@ export function SimulationCanvas({ client }: { client: SimulationClient }) {
       if (snap) {
         const target = climateOf(snap.foodFactor)
         climate = climate === null ? target : easeClimate(climate, target, now - lastFrame)
-        const viewport = fitWorld(canvas.clientWidth, canvas.clientHeight, snap.width, snap.height)
+        const viewport = fitWorld(canvas.clientWidth, canvas.clientHeight, snap.width, snap.height, { rotate })
         drawWorld(ctx, snap, viewport, window.devicePixelRatio, { selectedId: client.selection?.id ?? null, climate, time: now })
       }
       lastFrame = now
@@ -95,7 +97,7 @@ export function SimulationCanvas({ client }: { client: SimulationClient }) {
       canvas.removeEventListener('pointerdown', onPointerDown)
       canvas.removeEventListener('mousemove', onMove)
     }
-  }, [client])
+  }, [client, rotate]) // turning the dish restarts the loop: a fresh playback, nothing else lost
 
   return <canvas ref={canvasRef} className="sim-canvas" />
 }
