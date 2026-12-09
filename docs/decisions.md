@@ -88,3 +88,55 @@ A test pins the first outputs for seed 42 so the algorithm cannot change silentl
   across engines (V8, SpiderMonkey, JavaScriptCore). So a run is reproducible on the same browser
   engine, but may diverge after many ticks across browsers. Accepted: cross-browser bit-exactness
   would mean avoiding all transcendental functions, a cost not worth paying now.
+
+## D7 — Genes are normalized to [0, 1]; traits are expressed from them
+
+**Context.** Traits have very different scales (speed ~0.5–3, reproduction threshold ~40–200), and
+mutations must never push a value out of its valid range.
+
+**Decision.** Separate genotype from phenotype (`src/sim/genome.ts`):
+- **Genes** are numbers in [0, 1]. They are what is inherited and mutated.
+- **Traits** are computed by `express()`, mapping each gene linearly onto its `[min, max]` from `GENE_DEFS`.
+- Mutation adds a Gaussian amount (mostly small, occasionally large), then bounds the gene:
+  **reflect** for ordinary genes (no pile-up at the limits, unlike clamping), **wrap** for circular ones (hue).
+- A neutral `hue` gene has no fitness effect: it drifts, so related organisms share similar colours.
+
+**Consequences.**
++ One mutation size is meaningful for every gene; ranges are tuned without touching the genetics.
++ Genomes are uniform data (easy to compare, pack into typed arrays, or feed a neural network later).
++ Visible lineages for free via hue.
+− Linear mapping only, for now; a non-linear mapping (e.g. logarithmic) can be added per gene if needed.
+
+## D8 — The engine mutates the world in place; the outside only sees snapshots
+
+**Context.** A pure `step(world) => newWorld` is easy to reason about, but copying thousands of
+organisms on every tick (and many ticks per frame) wastes memory and time.
+
+**Decision.** `step(world)` mutates the world in place. Code outside `src/sim` never holds the live
+world: it receives snapshots (from step 4, across the Worker boundary). Inside `step`, the order of
+operations is fixed and documented: organisms update in array order, then the dead are removed
+with `filter` (which preserves order).
+
+**Consequences.**
++ Fast, allocation-light ticks.
++ Immutability where it matters: render and UI cannot corrupt the simulation.
+− Inside the engine, care is needed: e.g. never remove from an array while iterating over it.
+
+## D9 — Energy model: trade-offs instead of free traits
+
+**Context.** A trait with benefits and no cost evolves to its maximum and stops being interesting.
+
+**Decision.** (`src/sim/energy.ts`, coefficients in `SimConfig.energy`)
+```
+burn per tick = metabolism × (basal + moveCost × distance^speedExponent + visionCost × vision^visionExponent)
+gain per meal = pelletEnergy × √metabolism
+```
+- Speed and vision costs start **linear** (exponents = 1), each with its own exponent to experiment with.
+  Prediction to verify once organisms eat: with linear costs, speed and vision may still drift to their maximum
+  (linear movement cost makes cost-per-distance identical at every speed; seen area grows with radius²).
+- Metabolism multiplies **all** costs but its benefit grows only with **√**: the best metabolism then
+  depends on food availability (high in abundance, low in famine) instead of always being an extreme.
+
+**Consequences.**
++ Famine and abundance scenarios should evolve visibly different populations.
++ Changing the shape of a cost is a config change, not a code change.
