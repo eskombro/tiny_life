@@ -181,6 +181,74 @@ describe('SimulationHost setConfig', () => {
   })
 })
 
+describe('SimulationHost selection', () => {
+  /** A started host, and the id and age of the oldest organism (nobody else shares its age). */
+  function hostAndOldest() {
+    const host = new SimulationHost()
+    host.handle({ type: 'init', config: DEFAULT_CONFIG, seed: 1 })
+    const { snapshot } = snapshotOf(host)
+    // Ages aren't in the snapshot: recreate the same world to read them (same seed ⇒ same world).
+    const oldest = createWorld(DEFAULT_CONFIG, 1).organisms.reduce((a, b) => (b.age > a.age ? b : a))
+    expect(snapshot.organismCount).toBe(DEFAULT_CONFIG.initialPopulation)
+    return { host, id: oldest.id, age: oldest.age }
+  }
+  const selectionOf = (host: SimulationHost) => snapshotOf(host).selection
+
+  it('sends no selection until something is selected', () => {
+    expect(selectionOf(hostAndOldest().host)).toBeNull()
+  })
+
+  it('sends the selected organism’s details with every snapshot, kept up to date', () => {
+    const { host, id } = hostAndOldest()
+    host.handle({ type: 'select', id })
+    const first = selectionOf(host)
+    expect(first).toMatchObject({ id, alive: true, details: { id, tick: 0 } })
+
+    host.handle({ type: 'stepOnce' })
+    expect(selectionOf(host)?.details?.tick).toBe(1)
+  })
+
+  it('keeps the last details, marked dead, once the organism dies', () => {
+    const { host, id, age } = hostAndOldest()
+    host.handle({ type: 'select', id })
+    const lastAlive = selectionOf(host)?.details
+
+    // Only the oldest organism reaches this lifespan on the next tick.
+    host.handle({ type: 'setConfig', config: { ...DEFAULT_CONFIG, maxAge: age + 1 } })
+    host.handle({ type: 'stepOnce' })
+
+    const selection = selectionOf(host)
+    expect(selection).toMatchObject({ id, alive: false })
+    expect(selection?.details).toEqual(lastAlive)
+    expect(snapshotOf(host).snapshot.organismCount).toBeGreaterThan(0) // the world goes on
+  })
+
+  it('stops following on select(null)', () => {
+    const { host, id } = hostAndOldest()
+    host.handle({ type: 'select', id })
+    host.handle({ type: 'select', id: null })
+    expect(selectionOf(host)).toBeNull()
+  })
+
+  it('clears the selection when a new world starts (ids restart at 1 in every world)', () => {
+    const { host, id } = hostAndOldest()
+    host.handle({ type: 'select', id })
+    host.handle({ type: 'init', config: DEFAULT_CONFIG, seed: 2 })
+    expect(selectionOf(host)).toBeNull()
+  })
+
+  it('clears the selection when an extinct world restarts', () => {
+    const { host, id } = hostAndOldest()
+    host.handle({ type: 'select', id })
+    const doomed: SimConfig = { ...DEFAULT_CONFIG, foodGrowth: { kind: 'uniform', pelletsPerTick: 0 }, maxAge: 2 }
+    host.handle({ type: 'setConfig', config: doomed })
+    for (let i = 0; i < 100 && snapshotOf(host).snapshot.seed === 1; i++) host.handle({ type: 'stepOnce' })
+
+    expect(snapshotOf(host).snapshot.seed).toBe(2)
+    expect(selectionOf(host)).toBeNull()
+  })
+})
+
 describe('transferables', () => {
   it('moves the snapshot buffers: the receiver gets the data, the sender keeps empty arrays', () => {
     const host = new SimulationHost()

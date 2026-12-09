@@ -276,3 +276,153 @@ input[type='range']:focus-visible {
 .setting-value.changed {
   color: var(--accent);
 }
+
+/* Inspector: a card floating over the canvas's top-right corner (same grid cell as the canvas). */
+.inspector {
+  grid-column: 1;
+  grid-row: 1;
+  align-self: start;
+  justify-self: end;
+  width: 260px;
+  max-height: calc(100% - 32px);
+  overflow-y: auto;
+  margin: 16px;
+  padding: 12px 14px;
+  border: 1px solid #263443;
+  border-radius: 12px;
+  background: rgb(14 20 27 / 0.92);
+  backdrop-filter: blur(6px);
+  font-size: 13px;
+}
+
+.inspector-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.inspector h2 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.inspector h3 {
+  margin: 14px 0 2px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.swatch {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+}
+
+.status {
+  font-size: 11px;
+  padding: 1px 7px;
+  border-radius: 999px;
+}
+
+.status.alive {
+  color: var(--accent);
+  background: rgb(95 211 165 / 0.12);
+}
+
+.status.dead {
+  color: #e48a7c;
+  background: rgb(228 138 124 / 0.12);
+}
+
+.inspector .close {
+  margin-left: auto;
+  width: 24px;
+  height: 24px;
+  font-size: 16px;
+  line-height: 1;
+  color: var(--muted);
+  background: none;
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.inspector .close:hover {
+  color: var(--fg);
+  background: #1e2a36;
+}
+
+.inspector-note,
+.inspector-empty {
+  margin: 0 0 8px;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 3px 12px;
+  margin: 0 0 10px;
+}
+
+.facts dt {
+  color: var(--muted);
+}
+
+.facts dd {
+  margin: 0;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.muted {
+  color: var(--muted);
+}
+
+.link {
+  font: inherit;
+  padding: 0;
+  color: var(--accent);
+  background: none;
+  border: none;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+/* A labelled bar: label and value on a line, a thin bar underneath. */
+.meter {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  row-gap: 3px;
+  margin-bottom: 8px;
+}
+
+.meter-label {
+  color: var(--muted);
+}
+
+.meter-text {
+  font-variant-numeric: tabular-nums;
+}
+
+.meter-bar {
+  grid-column: 1 / span 2;
+  height: 4px;
+  border-radius: 2px;
+  background: #1e2a36;
+  overflow: hidden;
+}
+
+.meter-bar > span {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+}

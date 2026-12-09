@@ -7,10 +7,11 @@
  * the same reason src/sim stays pure.
  */
 
+import { describeOrganism, findOrganism } from '../sim/inspect.ts'
 import { takeSnapshot } from '../sim/snapshot.ts'
 import { createWorld, setConfig, step, type World } from '../sim/world.ts'
 import { FixedStepClock } from './clock.ts'
-import { TICKS_PER_SECOND, type FromWorker, type ToWorker } from './protocol.ts'
+import { TICKS_PER_SECOND, type FromWorker, type Selection, type ToWorker } from './protocol.ts'
 
 /**
  * Cap on ticks per advance() call at normal speed, so a stalled timer never triggers a huge
@@ -21,18 +22,19 @@ export const MAX_TICKS_PER_ADVANCE = 10
 export class SimulationHost {
   private world: World | null = null
   private paused = false
+  private selection: Selection | null = null
   private readonly clock = new FixedStepClock(TICKS_PER_SECOND, MAX_TICKS_PER_ADVANCE)
 
   /** React to one message from the page. Returns the reply to post back, if any. */
   handle(msg: ToWorker): FromWorker | null {
     switch (msg.type) {
       case 'init':
-        this.world = createWorld(msg.config, msg.seed)
+        this.newWorld(createWorld(msg.config, msg.seed))
         return null
       case 'requestSnapshot':
         // Messages arrive in the order they were sent, so 'init' always comes first in practice.
         if (!this.world) return null
-        return { type: 'snapshot', snapshot: takeSnapshot(this.world) }
+        return { type: 'snapshot', snapshot: takeSnapshot(this.world), selection: this.updateSelection() }
       case 'setPaused':
         this.paused = msg.paused
         return null
@@ -45,6 +47,9 @@ export class SimulationHost {
       case 'setConfig':
         // The automatic restart after extinction reuses world.config, so it gets the new one too.
         if (this.world) setConfig(this.world, msg.config)
+        return null
+      case 'select':
+        this.selection = msg.id === null ? null : { id: msg.id, alive: true, details: null }
         return null
       default: {
         const unhandled: never = msg
@@ -77,7 +82,23 @@ export class SimulationHost {
     for (let i = 0; i < ticks; i++) step(this.world)
 
     // If the population dies out, start a fresh world with the next seed.
-    if (this.world.organisms.length === 0) this.world = createWorld(this.world.config, this.world.seed + 1)
+    if (this.world.organisms.length === 0) this.newWorld(createWorld(this.world.config, this.world.seed + 1))
     return ticks
+  }
+
+  /** Every new world goes through here, so the selection can never outlive its world. */
+  private newWorld(world: World): void {
+    this.world = world
+    this.selection = null
+  }
+
+  /** Refresh the followed organism's details. Once it has died, keep its last details. */
+  private updateSelection(): Selection | null {
+    if (!this.world || !this.selection?.alive) return this.selection
+    const org = findOrganism(this.world, this.selection.id)
+    this.selection = org
+      ? { id: org.id, alive: true, details: describeOrganism(this.world, org) }
+      : { ...this.selection, alive: false }
+    return this.selection
   }
 }

@@ -11,11 +11,13 @@
 
 import type { SimConfig } from '../sim/config.ts'
 import type { Snapshot } from '../sim/snapshot.ts'
-import type { FromWorker, ToWorker } from '../worker/protocol.ts'
+import type { FromWorker, Selection, ToWorker } from '../worker/protocol.ts'
 
 export class SimulationClient {
   /** The most recent snapshot received, or null before the first one arrives. */
   latest: Snapshot | null = null
+  /** The followed organism, as of the latest snapshot (see Selection in protocol.ts). */
+  selection: Selection | null = null
 
   private worker: Worker | null = null
   private waitingForSnapshot = false
@@ -27,6 +29,7 @@ export class SimulationClient {
     const worker = new Worker(new URL('../worker/simulation.worker.ts', import.meta.url), { type: 'module' })
     worker.onmessage = (event: MessageEvent<FromWorker>) => {
       this.latest = event.data.snapshot
+      this.selection = event.data.selection
       this.waitingForSnapshot = false
     }
     worker.onerror = (event) => console.error('Simulation worker error:', event.message)
@@ -39,6 +42,12 @@ export class SimulationClient {
     this.worker?.terminate()
     this.worker = null
     this.waitingForSnapshot = false
+    this.selection = null
+  }
+
+  /** Follow an organism (null: stop following). */
+  select(id: number | null): void {
+    this.send({ type: 'select', id })
   }
 
   send(msg: ToWorker): void {

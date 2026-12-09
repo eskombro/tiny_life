@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react'
+import { findOrganismAt, pickRadius, screenToWorld } from '../render/picking.ts'
 import { fitWorld, drawWorld } from '../render/renderer.ts'
 import type { SimulationClient } from './simulationClient.ts'
 
@@ -9,6 +10,7 @@ import type { SimulationClient } from './simulationClient.ts'
  * The simulation runs in a Web Worker (docs/decisions.md, D14). Each frame this component:
  *   1. asks the client for a fresh snapshot (it sends a request only if none is in flight), and
  *   2. draws the latest snapshot received so far.
+ * Clicking an organism selects it for the inspector; clicking empty space deselects.
  */
 export function SimulationCanvas({ client }: { client: SimulationClient }) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
@@ -28,6 +30,25 @@ export function SimulationCanvas({ client }: { client: SimulationClient }) {
     observer.observe(canvas)
     resize()
 
+    /** The id of the organism under the mouse, found in the latest snapshot (the one on screen). */
+    const organismAt = (event: MouseEvent): number | null => {
+      const snap = client.latest
+      if (!snap) return null
+      const viewport = fitWorld(canvas.clientWidth, canvas.clientHeight, snap.width, snap.height)
+      const p = screenToWorld(viewport, event.offsetX, event.offsetY)
+      return findOrganismAt(snap, p.x, p.y, pickRadius(snap, viewport))
+    }
+    // Select on pointerdown, not click: click fires on release, ~100 ms later, by which time a moving
+    // organism has drifted away from where the user aimed.
+    const onPointerDown = (event: PointerEvent) => {
+      if (event.button === 0) client.select(organismAt(event))
+    }
+    const onMove = (event: MouseEvent) => {
+      canvas.style.cursor = organismAt(event) === null ? 'default' : 'pointer'
+    }
+    canvas.addEventListener('pointerdown', onPointerDown)
+    canvas.addEventListener('mousemove', onMove)
+
     let frameId = 0
     const frame = () => {
       client.requestSnapshot()
@@ -35,7 +56,7 @@ export function SimulationCanvas({ client }: { client: SimulationClient }) {
       const snap = client.latest
       if (snap) {
         const viewport = fitWorld(canvas.clientWidth, canvas.clientHeight, snap.width, snap.height)
-        drawWorld(ctx, snap, viewport, window.devicePixelRatio)
+        drawWorld(ctx, snap, viewport, window.devicePixelRatio, client.selection?.id ?? null)
       }
       frameId = requestAnimationFrame(frame)
     }
@@ -46,6 +67,8 @@ export function SimulationCanvas({ client }: { client: SimulationClient }) {
     return () => {
       cancelAnimationFrame(frameId)
       observer.disconnect()
+      canvas.removeEventListener('pointerdown', onPointerDown)
+      canvas.removeEventListener('mousemove', onMove)
     }
   }, [client])
 

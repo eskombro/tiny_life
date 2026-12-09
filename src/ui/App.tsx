@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { DEFAULT_CONFIG, type SimConfig } from '../sim/config.ts'
 import { Controls } from './Controls.tsx'
 import { EnvironmentPanel } from './EnvironmentPanel.tsx'
+import { Inspector } from './Inspector.tsx'
 import { SimulationCanvas } from './SimulationCanvas.tsx'
 import { SimulationClient } from './simulationClient.ts'
 
@@ -29,6 +30,7 @@ export function App() {
   return (
     <main className="app">
       <SimulationCanvas client={client} />
+      <Inspector client={client} />
       <Controls client={client} config={config} />
       <EnvironmentPanel config={config} onChange={changeConfig} />
     </main>

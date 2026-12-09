@@ -19,6 +19,7 @@
  */
 
 import type { SimConfig } from '../sim/config.ts'
+import type { OrganismDetails } from '../sim/inspect.ts'
 import type { Snapshot } from '../sim/snapshot.ts'
 
 /** Normal speed, in simulation ticks per real second. Speed controls are multiples of it. */
@@ -39,11 +40,26 @@ export type ToWorker =
    * creation (initialPopulation, …) take effect at the next init or restart. See sim's setConfig.
    */
   | { type: 'setConfig'; config: SimConfig }
+  /** Follow one organism (its details come with every snapshot), or stop following (null). */
+  | { type: 'select'; id: number | null }
+
+/**
+ * The organism being followed. After it dies, `alive` turns false and `details` keep its last state.
+ * Cleared (null) when a new world starts: ids restart at 1 in every world, so the same id would
+ * point at a stranger.
+ */
+export interface Selection {
+  id: number
+  alive: boolean
+  /** Null only if the id was never seen alive (e.g. selected just as it died). */
+  details: OrganismDetails | null
+}
 
 /** Worker → page. The seed is in the snapshot (it changes when an extinct world restarts). */
 export type FromWorker = {
   type: 'snapshot'
   snapshot: Snapshot
+  selection: Selection | null
 }
 
 /**

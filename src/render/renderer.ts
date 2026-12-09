@@ -21,6 +21,8 @@ const COLORS = {
   food: '#9be8ae',
   nucleus: '#0b0f14',
   hud: '#7d8b96',
+  selection: '#ffffff',
+  selectionVision: 'rgba(255, 255, 255, 0.35)',
 }
 
 /** Visual size of a food pellet, in world units. (Organism size is physical: it comes from the config.) */
@@ -44,7 +46,14 @@ export function fitWorld(cssWidth: number, cssHeight: number, worldWidth: number
   }
 }
 
-export function drawWorld(ctx: CanvasRenderingContext2D, snap: Snapshot, viewport: Viewport, dpr: number): void {
+export function drawWorld(
+  ctx: CanvasRenderingContext2D,
+  snap: Snapshot,
+  viewport: Viewport,
+  dpr: number,
+  /** The organism being inspected, highlighted if it is in this snapshot. */
+  selectedId: number | null = null,
+): void {
   const { width, height } = snap
 
   // 1. Clear the whole canvas, in raw device pixels.
@@ -59,6 +68,7 @@ export function drawWorld(ctx: CanvasRenderingContext2D, snap: Snapshot, viewpor
   drawDish(ctx, width, height)
   drawFood(ctx, snap)
   for (let n = 0; n < snap.organismCount; n++) drawOrganism(ctx, snap.organisms, n * ORG.stride, snap.organismRadius)
+  if (selectedId !== null) drawSelection(ctx, snap, selectedId, viewport.scale)
 
   // 3. Back to screen space (CSS pixels) for text, so it stays the same size whatever the zoom.
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
@@ -145,6 +155,39 @@ function drawOrganism(ctx: CanvasRenderingContext2D, orgs: Float64Array, row: nu
   ctx.fill()
 
   ctx.globalAlpha = 1
+}
+
+/**
+ * The inspected organism: a ring around it, and a dashed circle showing how far it can see.
+ * Line widths are divided by the scale so they stay the same on screen whatever the zoom.
+ */
+function drawSelection(ctx: CanvasRenderingContext2D, snap: Snapshot, id: number, scale: number): void {
+  const row = findRow(snap, id)
+  if (row === null) return // not in this snapshot (e.g. it just died)
+  const x = snap.organisms[row + ORG.x]
+  const y = snap.organisms[row + ORG.y]
+
+  ctx.beginPath()
+  ctx.arc(x, y, snap.organisms[row + ORG.vision], 0, TAU)
+  ctx.setLineDash([4 / scale, 4 / scale])
+  ctx.lineWidth = 1 / scale
+  ctx.strokeStyle = COLORS.selectionVision
+  ctx.stroke()
+  ctx.setLineDash([])
+
+  ctx.beginPath()
+  ctx.arc(x, y, snap.organismRadius * 2.2, 0, TAU)
+  ctx.lineWidth = 2 / scale
+  ctx.strokeStyle = COLORS.selection
+  ctx.stroke()
+}
+
+/** The row offset of the organism with this id, or null. */
+function findRow(snap: Snapshot, id: number): number | null {
+  for (let n = 0; n < snap.organismCount; n++) {
+    if (snap.organisms[n * ORG.stride + ORG.id] === id) return n * ORG.stride
+  }
+  return null
 }
 
 function drawHud(ctx: CanvasRenderingContext2D, snap: Snapshot, viewport: Viewport): void {

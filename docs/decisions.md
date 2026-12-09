@@ -325,3 +325,34 @@ are not all alike: most are read every tick, a few only when a world is created
   through the neutral hue gene (D7).
 − A run with live changes is no longer reproducible from seed and config alone. Recording each
   change with its tick would fix that (a replay log), if we ever need it.
+
+## D17 — Inspecting an organism: picked on the page, followed by the worker
+
+**Context.** Step 5.3: click an organism to see its genes, traits, energy, age and family, live.
+It moves, it can die while being watched, and a reset starts a world whose ids restart at 1.
+
+**Decision.**
+- **Picking happens on the page** (`render/picking.ts`): the click is converted back to world
+  units (the inverse of the renderer's transform) and matched against the latest snapshot, which
+  is the picture on screen. No round trip to the worker.
+- **Moving targets:** selection happens on `pointerdown` (when the user aims), not `click` (on
+  release, ~100 ms later), and reaches 20 CSS pixels: at 1× an evolved organism covers ~90 px/s, and
+  a first version with `click` and ~10 px was very hard to use. A wide reach is safe because the
+  closest organism always wins.
+- **The worker follows the selection by id**: `select { id }` once, then every snapshot reply carries
+  `selection: { id, alive, details }`. No separate request/response to pair up, and the details are
+  always as fresh as the picture. Details (`sim/inspect.ts`) are a small plain object, not a typed
+  array: one organism, read by people.
+- **Death:** when the id disappears, the host keeps the last details and sets `alive: false`.
+- **New worlds:** every new world (reset or restart after extinction) goes through one host method
+  that also clears the selection, because ids restart at 1: the same id would be a stranger.
+- **The inspector refreshes at 10 Hz** (copying `client.selection` into React state on a timer),
+  not at 60 fps: enough for text, and React re-renders only when asked.
+- The canvas draws a ring and a dashed vision circle around the selected organism.
+
+**Consequences.**
++ Following a parent link walks a lineage backwards while its members are alive.
++ Observed: a starving generation-0 founder (speed 0.57, vision 15) next to a generation-9
+  descendant (speed 1.68, vision 67). Selection, visible organism by organism.
+− Details for a dead parent aren't available: the worker only knows living organisms. A lineage
+  record (who descended from whom, with their genes) would be needed for a family tree.
