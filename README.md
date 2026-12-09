@@ -41,6 +41,7 @@ npm test           # run tests (Vitest, watch mode)
 npm run typecheck  # type-check (the dev server does not)
 npm run lint       # lint, including the engine's purity rules
 npm run build      # type-check and build static files into dist/
+npm run bench      # measure how simulation speed scales with world size
 ```
 
 ## License

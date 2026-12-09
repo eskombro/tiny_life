@@ -11,6 +11,13 @@ import { energyBurned, energyFromPellet } from './energy.ts'
 import { angleDiff, clamp } from './math.ts'
 import { express, mutate, randomGenes, type Genes, type Traits } from './genome.ts'
 import { Rng } from './rng.ts'
+import { SpatialGrid } from './spatialGrid.ts'
+
+/**
+ * Side of a food-grid cell, in world units. An engine detail, not a simulation rule: it changes
+ * speed, never results. Chosen by measurement (npm run bench), see docs/decisions.md D13.
+ */
+const FOOD_GRID_CELL_SIZE = 80
 
 export interface Organism {
   /** Unique for the whole run, never reused. */
@@ -47,6 +54,11 @@ export interface World {
   nextId: number
   organisms: Organism[]
   food: Food[]
+  /**
+   * Spatial index over `food`, for fast "nearest pellet" queries. Derived data: it can always be
+   * rebuilt from `food`. Keep the two in sync by changing food ONLY through addFood / removeFood.
+   */
+  foodGrid: SpatialGrid<Food>
 }
 
 /** Build a fresh world. Same config + same seed ⇒ the very same world. */
@@ -58,9 +70,10 @@ export function createWorld(config: SimConfig, seed: number): World {
     nextId: 1,
     organisms: [],
     food: [],
+    foodGrid: new SpatialGrid<Food>(config.width, config.height, FOOD_GRID_CELL_SIZE),
   }
   // Order matters for determinism: food first, then organisms, each in a fixed loop.
-  for (let i = 0; i < config.initialFood; i++) world.food.push(spawnFood(world))
+  for (let i = 0; i < config.initialFood; i++) addFood(world)
   for (let i = 0; i < config.initialPopulation; i++) world.organisms.push(spawnInitialOrganism(world))
   return world
 }
@@ -109,8 +122,8 @@ export function step(world: World): void {
     // Eat the target if we reached it.
     if (target && Math.hypot(target.x - org.x, target.y - org.y) <= config.organismRadius) {
       org.energy += energyFromPellet(org.traits, config.energy)
-      // Removing from `food` is safe here: we are iterating `organisms`, not `food`.
-      world.food.splice(world.food.indexOf(target), 1)
+      // Removing food is safe here: we are iterating `organisms`, not `food`.
+      removeFood(world, target)
     }
 
     // Pay for this tick: living, seeing, and the distance actually moved.
@@ -137,7 +150,7 @@ function growFood(world: World): void {
   switch (growth.kind) {
     case 'uniform': {
       const count = stochasticRound(growth.pelletsPerTick, rng)
-      for (let i = 0; i < count && world.food.length < config.maxFood; i++) world.food.push(spawnFood(world))
+      for (let i = 0; i < count && world.food.length < config.maxFood; i++) addFood(world)
       return
     }
     default: {
@@ -159,33 +172,34 @@ function stochasticRound(x: number, rng: Rng): number {
   return whole + (rng.chance(x - whole) ? 1 : 0)
 }
 
-/**
- * The nearest pellet within the organism's vision radius, or null.
- * Checks every pellet: O(organisms × food) per tick. Fine for now; a spatial grid comes in step 3.4.
- * Compares squared distances (no square root needed to know which is smaller).
- * On an exact tie, the pellet earliest in the array wins (strict <), so the result is deterministic.
- */
+/** The nearest pellet within the organism's vision radius, or null. Uses the grid: only nearby cells are checked. */
 function findNearestFood(world: World, org: Organism): Food | null {
-  let nearest: Food | null = null
-  let nearestDist2 = org.traits.vision ** 2
-  for (const f of world.food) {
-    const dx = f.x - org.x
-    const dy = f.y - org.y
-    const dist2 = dx * dx + dy * dy
-    if (dist2 < nearestDist2) {
-      nearest = f
-      nearestDist2 = dist2
-    }
-  }
-  return nearest
+  return world.foodGrid.nearest(org.x, org.y, org.traits.vision)
 }
 
-function spawnFood(world: World): Food {
-  return {
-    id: world.nextId++,
-    x: world.rng.range(0, world.config.width),
-    y: world.rng.range(0, world.config.height),
-  }
+/** Create a pellet at a random place. */
+function addFood(world: World): void {
+  // Two separate statements: argument evaluation order would be fine too, but this makes the
+  // order of RNG draws (x first, then y) explicit, and that order is part of determinism.
+  const x = world.rng.range(0, world.config.width)
+  const y = world.rng.range(0, world.config.height)
+  placeFood(world, x, y)
+}
+
+/**
+ * Put a pellet at an exact position. With removeFood, the ONLY way food changes, so the array and
+ * the grid always stay in sync. Public for tests and, later, for the UI (e.g. "click to drop food").
+ */
+export function placeFood(world: World, x: number, y: number): Food {
+  const food: Food = { id: world.nextId++, x, y }
+  world.food.push(food)
+  world.foodGrid.insert(food)
+  return food
+}
+
+function removeFood(world: World, food: Food): void {
+  world.food.splice(world.food.indexOf(food), 1)
+  world.foodGrid.remove(food)
 }
 
 /**

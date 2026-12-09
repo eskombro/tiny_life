@@ -9,7 +9,8 @@
     "lint": "eslint .",
     "preview": "vite preview",
     "test": "vitest",
-    "typecheck": "tsc -b"
+    "typecheck": "tsc -b",
+    "bench": "node bench/step-bench.ts"
   },
   "dependencies": {
     "react": "^19.3.1",

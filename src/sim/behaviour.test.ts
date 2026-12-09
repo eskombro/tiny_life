@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest'
 import { DEFAULT_CONFIG } from './config.ts'
 import { energyFromPellet } from './energy.ts'
 import { express, type Genes } from './genome.ts'
-import { createWorld, step, type Organism, type World } from './world.ts'
+import { createWorld, placeFood, step, type Organism, type World } from './world.ts'
 
 const MID_GENES: Genes = { speed: 0.5, vision: 0.5, metabolism: 0.5, reproductionThreshold: 0.5, hue: 0.5 }
 
@@ -32,10 +32,9 @@ function addOrganism(world: World, x: number, y: number, heading = 0): Organism 
   return org
 }
 
+/** Through the engine's placeFood, so the pellet is also registered in the food grid. */
 function addFood(world: World, x: number, y: number) {
-  const food = { id: world.nextId++, x, y }
-  world.food.push(food)
-  return food
+  return placeFood(world, x, y)
 }
 
 describe('seeking food', () => {

@@ -8,13 +8,15 @@ const base: Traits = { speed: 2, vision: 50, metabolism: 1, reproductionThreshol
 
 describe('energyBurned', () => {
   it('costs only basal + vision when standing still', () => {
-    expect(energyBurned(base, 0, params)).toBeCloseTo(params.basal + params.visionCost * 50)
+    const linearVision = { ...params, visionExponent: 1 } // pinned: must not depend on the default
+    expect(energyBurned(base, 0, linearVision)).toBeCloseTo(params.basal + params.visionCost * 50)
   })
 
   it('with speedExponent 1, moving twice as far costs twice the movement energy', () => {
-    const still = energyBurned(base, 0, params)
-    const one = energyBurned(base, 1, params) - still
-    const two = energyBurned(base, 2, params) - still
+    const linear = { ...params, speedExponent: 1 } // pinned: must not depend on the default
+    const still = energyBurned(base, 0, linear)
+    const one = energyBurned(base, 1, linear) - still
+    const two = energyBurned(base, 2, linear) - still
     expect(two).toBeCloseTo(2 * one)
   })
 

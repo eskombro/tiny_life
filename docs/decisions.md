@@ -201,3 +201,33 @@ Average speed rose from 1.9 to 2.9 (max 3), confirming D9's prediction for linea
 Food stays scarce (~10–20 pellets), and metabolism fell from 1.33 to 0.54 (min 0.5), consistent with
 the √metabolism trade-off favouring low metabolism under scarcity. Reproduction threshold fell
 from 116 to ~65: breeding early pays here.
+
+**Experiment: `speedExponent` 2 (quadratic movement cost), same seed and run length.** Speed no longer
+maxes out: it settles around 1.8–1.9, an intermediate optimum, as D9 predicted for a cost per distance
+that grows with speed. Organisms also breed later (threshold ~160 instead of ~65) and generations turn
+over more slowly (39 instead of 76 in 30,000 ticks). Adopted as the default.
+
+## D13 — A uniform spatial grid for food, sized by measurement
+
+**Context.** Measured with `npm run bench` (every size setting scaled by k at constant density;
+`speedExponent` 2): each 4× growth of the world cost 9×, 11×, then 16× more time per tick, which is
+quadratic. Each organism scanned every pellet. At 64× (~3,700 organisms), a tick took 20 ms, and
+the nearest-food scan was 71% of it (45% at 16×).
+
+**Decision.**
+- `src/sim/spatialGrid.ts`: a generic uniform grid. Items are inserted once and removed once (food never
+  moves). `nearest(x, y, r)` only visits the cells overlapping the search square.
+- `World.foodGrid` is derived data, an index over `food`. Food changes **only** through `placeFood`
+  (random `addFood` uses it) and `removeFood`, which update both, so they cannot drift apart.
+- Cell size 80, chosen by benchmarking 10 / 20 / 40 / 80 / 160 (64×: 11.3 / 2.4 / 1.2 / 1.0 / 1.0 ms).
+  About the size of a typical vision radius.
+- Proof that results did not change: a test compares grid and brute force on 2,000 random queries,
+  and a fingerprint (hash of the full world state after 3,000 ticks, seeds 1–3) is identical
+  before and after.
+
+**Consequences.**
++ Scaling is linear (≈4.3× per 4×). 64×: 20 ms → 1.0 ms per tick (20× faster).
++ The grid is reusable for future spatial queries (predators, collisions).
+− Snapshots and saved worlds must exclude the grid and rebuild it.
+− Exact distance ties may resolve differently from the old array scan (both deterministic); none
+  occurred in the fingerprint runs.
