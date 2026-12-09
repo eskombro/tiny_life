@@ -97,7 +97,7 @@ export interface TimelineEvent {
 export const DEFAULT_CONFIG: SimConfig = {
   width: 1000,
   height: 700,
-  initialPopulation: 60,
+  initialPopulation: 8,
   initialFood: 200,
   maxFood: 300,
   foodGrowth: { kind: 'uniform', pelletsPerTick: 0.5 },

@@ -56,6 +56,8 @@ export interface DrawOptions {
   time?: number
   /** What an organism's colour shows (lens.ts). Default: its family (the hue gene). */
   lens?: Lens
+  /** Draw the line of figures above the dish (tick, population...). Default true. */
+  hud?: boolean
 }
 
 export function drawWorld(
@@ -65,7 +67,7 @@ export function drawWorld(
   dpr: number,
   options: DrawOptions = {},
 ): void {
-  const { selectedId = null, climate = climateOf(snap.foodFactor), time = 0, lens = 'family' } = options
+  const { selectedId = null, climate = climateOf(snap.foodFactor), time = 0, lens = 'family', hud = true } = options
   const { width, height } = snap
 
   // 1. The backdrop (the stage, and the dish with its shadow, shade and grain), in raw device pixels.
@@ -97,7 +99,7 @@ export function drawWorld(
 
   // 3. Back to screen space (CSS pixels) for text, so it stays the same size whatever the zoom.
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
-  drawHud(ctx, snap, viewport)
+  if (hud) drawHud(ctx, snap, viewport)
 }
 
 /** The dish's outline: the world's area, with slightly rounded corners. Used to fill, clip and stroke. */

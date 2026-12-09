@@ -20,7 +20,7 @@ function worldWithFamilies(): World {
 describe('findOrganism', () => {
   it('finds by id, and returns undefined for an unknown id', () => {
     const world = createWorld(DEFAULT_CONFIG, 1)
-    const org = world.organisms[10]
+    const org = world.organisms[5]
     expect(findOrganism(world, org.id)).toBe(org)
     expect(findOrganism(world, -1)).toBeUndefined()
   })

@@ -11,6 +11,7 @@ import { FloatingButtons, MobileMenu } from './MobileMenu.tsx'
 import { ScenarioPicker } from './ScenarioPicker.tsx'
 import { SimulationCanvas } from './SimulationCanvas.tsx'
 import { SourceLink } from './SourceLink.tsx'
+import { StartDialog, type StartOptions } from './StartDialog.tsx'
 import { StatsPanel } from './StatsPanel.tsx'
 import { ToolPicker, type Tool } from './ToolPicker.tsx'
 import { randomSeed } from './seed.ts'
@@ -68,10 +69,31 @@ export function App() {
   const [lens, setLens] = useStoredChoice<Lens>('tinylife.lens', 'family', isLens)
   useLensShortcut(lens, setLens)
 
+  // The page opens on the start window (D38): an empty dish behind it, and no world yet. The worker
+  // starts on Start, so nothing runs behind the window and the run begins at tick 0 in front of you.
+  const [started, setStarted] = useState(false)
   useEffect(() => {
-    client.start(FIRST_SCENARIO.config, 1)
+    client.preview(FIRST_SCENARIO.config)
     return () => client.stop()
   }, [client])
+  // A random seed, like Reset and the scenarios: every visit grows a different world. The start
+  // window shows it (Advanced) and the seed stays shown above the dish, so a run can be reproduced (D3).
+  const [firstSeed] = useState(randomSeed)
+  const start = ({ seed, population }: StartOptions) => {
+    setStarted(true)
+    // The population chosen in the start window is the config's: the New world slider shows it,
+    // and Reset keeps it.
+    const first = { ...config, initialPopulation: population }
+    setConfig(first)
+    client.start(first, seed)
+    // The controls' state may have moved behind the window (the Space key works anywhere): resend it,
+    // so the new world runs at the speed the controls show.
+    controls.changeSpeed(controls.speedIndex)
+  }
+  // Until then the page can be seen but not used (inert: no clicks, no focus, hidden from screen readers).
+  const startDialog = !started && (
+    <StartDialog initial={{ seed: firstSeed, population: config.initialPopulation }} onStart={start} beside={!narrow && !panelFolded} />
+  )
 
   // Same pattern as the controls (D15): the handler updates the state AND tells the worker.
   const changeConfig = (next: SimConfig) => {
@@ -92,68 +114,75 @@ export function App() {
 
   if (narrow) {
     return (
-      <main className="app app-narrow">
-        <SimulationCanvas client={client} rotate={portrait} tool={tool} lens={lens} />
-        {!menuOpen && <ToolPicker tool={tool} onChange={setTool} />}
-        {!menuOpen && <LensLegend client={client} lens={lens} />}
-        {/* Hidden while the menu is open (they'd overlap); the selection itself lives in the client. */}
-        {!menuOpen && <Inspector client={client} lens={lens} />}
-        <FloatingButtons controls={controls} menuOpen={menuOpen} onToggleMenu={() => setMenuOpen(!menuOpen)} />
-        {menuOpen && (
-          <MobileMenu
-            top={<Controls controls={controls} />}
-            active={menuSection}
-            onSelect={setMenuSection}
-            onClose={closeMenu}
-            sections={[
-              { id: 'charts', label: 'Charts', content: <StatsPanel client={client} lens={lens} onLensChange={setLens} /> },
-              { id: 'scenario', label: 'Scenario', content: (
-                  <div className="panel">
-                    {scenarioPicker}
-                    <SourceLink />
-                  </div>
-                ),
-              },
-              { id: 'environment', label: 'Environment', content: <div className="panel">{environment}</div> },
-            ]}
-          />
-        )}
-      </main>
+      <>
+        <main className="app app-narrow" inert={!started}>
+          <SimulationCanvas client={client} rotate={portrait} tool={tool} lens={lens} />
+          {!menuOpen && <ToolPicker tool={tool} onChange={setTool} />}
+          {!menuOpen && <LensLegend client={client} lens={lens} />}
+          {/* Hidden while the menu is open (they'd overlap); the selection itself lives in the client. */}
+          {!menuOpen && <Inspector client={client} lens={lens} />}
+          {started && <FloatingButtons controls={controls} menuOpen={menuOpen} onToggleMenu={() => setMenuOpen(!menuOpen)} />}
+          {menuOpen && (
+            <MobileMenu
+              top={<Controls controls={controls} />}
+              active={menuSection}
+              onSelect={setMenuSection}
+              onClose={closeMenu}
+              sections={[
+                { id: 'charts', label: 'Charts', content: <StatsPanel client={client} lens={lens} onLensChange={setLens} /> },
+                { id: 'scenario', label: 'Scenario', content: (
+                    <div className="panel">
+                      {scenarioPicker}
+                      <SourceLink />
+                    </div>
+                  ),
+                },
+                { id: 'environment', label: 'Environment', content: <div className="panel">{environment}</div> },
+              ]}
+            />
+          )}
+        </main>
+        {startDialog}
+      </>
     )
   }
 
   return (
-    <main className={panelFolded ? 'app panel-folded' : 'app'}>
-      <SimulationCanvas client={client} tool={tool} lens={lens} />
-      <ToolPicker tool={tool} onChange={setTool} />
-      <LensLegend client={client} lens={lens} />
-      <Inspector client={client} lens={lens} />
-      <div className="stage-controls">
-        <Controls controls={controls} />
-      </div>
-      <StatsPanel client={client} folded={chartsFolded} onToggleFold={() => setChartsFolded(!chartsFolded)} lens={lens} onLensChange={setLens} />
-      {panelFolded ? (
-        // Folded: a thin strip; the whole strip is the button that unfolds it.
-        <aside className="panel folded" aria-label="Scenario and environment">
-          <button type="button" className="panel-unfold" onClick={() => setPanelFolded(false)} aria-expanded={false} aria-label="Open the menu: scenario and environment">
-            <MenuIcon />
-            <span aria-hidden="true">Tiny Life</span>
-          </button>
-          <SourceLink compact />
-        </aside>
-      ) : (
-        <aside className="panel" aria-label="Scenario and environment">
-          <div className="brand-row">
-            <h1 className="brand">Tiny Life</h1>
-            <button type="button" className="menu-button" onClick={() => setPanelFolded(true)} aria-expanded={true} aria-label="Close the menu: a bigger dish">
-              <CloseIcon />
+    <>
+      <main className={panelFolded ? 'app panel-folded' : 'app'} inert={!started}>
+        <SimulationCanvas client={client} tool={tool} lens={lens} />
+        <ToolPicker tool={tool} onChange={setTool} />
+        <LensLegend client={client} lens={lens} />
+        <Inspector client={client} lens={lens} />
+        {/* Hidden behind the start window, but still holding its place: the dish keeps its size on Create life. */}
+        <div className="stage-controls" style={started ? undefined : { visibility: 'hidden' }}>
+          <Controls controls={controls} />
+        </div>
+        <StatsPanel client={client} folded={chartsFolded} onToggleFold={() => setChartsFolded(!chartsFolded)} lens={lens} onLensChange={setLens} />
+        {panelFolded ? (
+          // Folded: a thin strip; the whole strip is the button that unfolds it.
+          <aside className="panel folded" aria-label="Scenario and environment">
+            <button type="button" className="panel-unfold" onClick={() => setPanelFolded(false)} aria-expanded={false} aria-label="Open the menu: scenario and environment">
+              <MenuIcon />
+              <span aria-hidden="true">Tiny Life</span>
             </button>
-          </div>
-          {scenarioPicker}
-          {environment}
-          <SourceLink />
-        </aside>
-      )}
-    </main>
+            <SourceLink compact />
+          </aside>
+        ) : (
+          <aside className="panel" aria-label="Scenario and environment">
+            <div className="brand-row">
+              <h1 className="brand">Tiny Life</h1>
+              <button type="button" className="menu-button" onClick={() => setPanelFolded(true)} aria-expanded={true} aria-label="Close the menu: a bigger dish">
+                <CloseIcon />
+              </button>
+            </div>
+            {scenarioPicker}
+            {environment}
+            <SourceLink />
+          </aside>
+        )}
+      </main>
+      {startDialog}
+    </>
   )
 }

@@ -11,7 +11,7 @@
 
 import type { SimConfig } from '../sim/config.ts'
 import type { HistoryData } from '../sim/history.ts'
-import type { Snapshot } from '../sim/snapshot.ts'
+import { emptySnapshot, type Snapshot } from '../sim/snapshot.ts'
 import { TICKS_PER_SECOND, type FromWorker, type RunState, type Selection, type ToWorker } from '../worker/protocol.ts'
 
 export class SimulationClient {
@@ -51,6 +51,19 @@ export class SimulationClient {
     worker.onerror = (event) => console.error('Simulation worker error:', event.message)
     this.worker = worker
     this.send({ type: 'init', config, seed })
+  }
+
+  /** True once start() has run (and until stop()): a world exists and is being simulated. */
+  get running(): boolean {
+    return this.worker !== null
+  }
+
+  /**
+   * Show an empty dish of this config's size, with no world behind it (before the first start).
+   * The canvas draws `latest` like any snapshot; the first real one replaces it.
+   */
+  preview(config: SimConfig): void {
+    if (!this.worker) this.latest = emptySnapshot(config)
   }
 
   /** Kill the worker thread (and its timer). Safe to call twice. */

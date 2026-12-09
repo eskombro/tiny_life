@@ -18,6 +18,7 @@
  * The snapshot only carries what readers need. Adding a field = one line in ORG + one in takeSnapshot.
  */
 
+import type { SimConfig } from './config.ts'
 import type { World } from './world.ts'
 
 /** Column offsets within one organism's row. `stride` is the row length. */
@@ -116,5 +117,27 @@ export function takeSnapshot(world: World): Snapshot {
     organisms,
     foodCount: pellets.length,
     food,
+  }
+}
+
+/**
+ * A snapshot of a dish with nothing in it, at tick 0: what the canvas shows before the first world
+ * exists (behind the start window). Made from the config alone, so no world (and no worker) is needed.
+ */
+export function emptySnapshot(config: SimConfig): Snapshot {
+  return {
+    seed: 0,
+    tick: 0,
+    foodFactor: 1,
+    eventLabel: null,
+    width: config.width,
+    height: config.height,
+    organismRadius: config.organismRadius,
+    maxAge: config.maxAge,
+    maturity: config.maturity,
+    organismCount: 0,
+    organisms: new Float64Array(0),
+    foodCount: 0,
+    food: new Float32Array(0),
   }
 }

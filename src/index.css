@@ -1401,3 +1401,150 @@ input[type='range']:focus-visible {
     opacity: 0;
   }
 }
+
+/*
+ * The start window (StartDialog), floating over the page until Start: a card in the theme's own terms,
+ * a thick ink rule over the title (like the side panel's brand row) and the one accent on the button.
+ * The layer covers the dish's side of the page and centres the card there; it lets clicks through
+ * around the card (the page behind is inert anyway).
+ */
+.start-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  pointer-events: none;
+}
+
+.start-layer.beside {
+  right: 270px; /* the side panel's width (.app's grid) */
+}
+
+.start-dialog {
+  pointer-events: auto;
+  width: min(440px, 100%);
+  padding: 0 32px 32px;
+  background: var(--surface);
+  border: 1px solid var(--edge);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow), 0 18px 48px rgb(40 36 25 / 0.16);
+  text-align: center; /* title, text and the (inline) button, all centred */
+}
+
+.start-title {
+  margin: 0;
+  padding-top: 20px;
+  border-top: 4px solid var(--line);
+  font-size: clamp(48px, 13vw, 72px);
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  line-height: 0.95;
+}
+
+.start-text {
+  margin: 16px 0 28px;
+  font-size: 17px;
+  line-height: 1.45;
+  color: var(--muted);
+}
+
+.start-button {
+  min-height: 44px; /* a comfortable touch target */
+  padding: 0 22px;
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--accent);
+  color: #ffffff;
+  font-size: 16px;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.start-button:hover {
+  background: var(--accent-ink);
+}
+
+.start-button:focus-visible {
+  outline: 2px solid var(--line);
+  outline-offset: 3px;
+}
+
+/*
+ * Advanced: small and quiet, folded by default. Its toggle sits in the window's bottom-right corner
+ * (pulled into the card's padding); open, the fields appear above it, centred under the button.
+ */
+.start-advanced {
+  display: flex;
+  flex-direction: column;
+  margin-top: 20px;
+  font-size: 13px;
+}
+
+.start-advanced .fold-title {
+  order: 1; /* after the fields, whatever the markup's order */
+  align-self: flex-end;
+  margin: 8px -20px -20px 0;
+}
+
+.start-advanced .fold-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 4px;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.start-advanced .fold-title:hover {
+  color: var(--fg);
+}
+
+.start-advanced .fold-title svg {
+  width: 10px;
+  height: 10px;
+}
+
+.start-advanced .fold-title:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.start-fields {
+  display: flex;
+  justify-content: center;
+  gap: 16px;
+}
+
+.start-fields[hidden] {
+  display: none;
+}
+
+.start-fields label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  text-align: left;
+  color: var(--muted);
+}
+
+.start-fields input {
+  width: 9em;
+  min-height: 36px;
+  padding: 0 8px;
+  border: 1px solid var(--edge);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--fg);
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+
+.start-fields input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}

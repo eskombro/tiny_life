@@ -111,7 +111,7 @@ export function SimulationCanvas(props: { client: SimulationClient; rotate?: boo
         const target = climateOf(snap.foodFactor)
         climate = climate === null ? target : easeClimate(climate, target, now - lastFrame)
         const viewport = fitWorld(canvas.clientWidth, canvas.clientHeight, snap.width, snap.height, { rotate, padding, headroom })
-        drawWorld(ctx, snap, viewport, window.devicePixelRatio, { selectedId: client.selection?.id ?? null, climate, time: now, lens: lensRef.current })
+        drawWorld(ctx, snap, viewport, window.devicePixelRatio, { selectedId: client.selection?.id ?? null, climate, time: now, lens: lensRef.current, hud: client.running })
       }
       lastFrame = now
       frameId = requestAnimationFrame(frame)

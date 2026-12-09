@@ -28,7 +28,8 @@ const seed = Number(params.get('seed') ?? 7)
 const ticks = Number(params.get('ticks') ?? 2400)
 
 // A richer world than the default, so the corner in view is busy and colourful.
-const world = createWorld({ ...DEFAULT_CONFIG, foodGrowth: { kind: 'uniform', pelletsPerTick: 1.6 }, maxFood: 600 }, seed)
+// A full dish from the start (the app now begins with a handful, D39), so the picture stays the same.
+const world = createWorld({ ...DEFAULT_CONFIG, initialPopulation: 60, foodGrowth: { kind: 'uniform', pelletsPerTick: 1.6 }, maxFood: 600 }, seed)
 for (let i = 0; i < ticks; i++) step(world)
 const snap = takeSnapshot(world)
 

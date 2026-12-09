@@ -902,3 +902,61 @@ their title (`FoldTitle.tsx`: a button with a chevron, inside the heading, `aria
   and the Environment row keeps its width; in the phone menu, too narrow a margin, it sits inline.
 - **First visit: only Food is open** (with Environment, its container). Food changes a world the
   most; the rest is one click away.
+
+## D38 — A start window over the page
+
+**Decision:** the page opens as itself: the empty dish, the controls, the side panel. A floating
+window over the dish holds the title, one sentence about the project and a "Create life"
+button. The simulation begins only when it's pressed.
+
+- **The same page, not a separate screen.** A first version was a page of its own that swapped to the
+  app. Showing the real interface behind the window tells the visitor what they're about to use, and
+  pressing Start changes nothing but the dish filling up.
+- **No world until Start.** App mounts as usual but doesn't start the worker; the client shows
+  `emptySnapshot(config)` (a snapshot with no organisms and no food), so the canvas draws an empty
+  dish with the same code as always, without its line of figures (`hud: client.running`). Nothing
+  runs behind the window, and the run begins at tick 0 in front of the visitor.
+- **The page behind is `inert`.** Visible but not usable: no clicks, no keyboard focus, hidden from
+  screen readers; the window is a modal dialog (`aria-modal`). The window-wide keys (Space) still
+  reach the controls' state, so Start resends the speed: the world runs at what the controls show.
+- **Centred on the dish**, not the window: on desktop the layer stops at the side panel.
+- **Shown on every visit, not remembered.** It's one click, and the place where future options
+  (choosing a scenario before starting, a short how-to) can go.
+- **Keyboard first.** The button has focus when the page opens, so Enter starts the simulation.
+- **A random seed each time.** The first world used to be seed 1, the same every visit. Now it
+  takes a random seed, like Reset and the scenarios; the seed is shown above the dish, so a run can
+  still be reproduced.
+- **Advanced, folded under the button:** the seed the world will grow from (prefilled with the random
+  one) and the starting population (prefilled with the scenario's, 8). Typing a seed seen above an
+  earlier dish replays that world. The fields keep the text as typed and read it only on Create life
+  (clamped: seed 0 to 2^31 - 1, population 1 to 300 like its slider; anything unreadable falls back
+  to the prefilled value). The chosen population becomes the config's, so the New world slider shows
+  it and Reset keeps it. A form: Enter in a field creates life too.
+- **No speed controls behind the window:** there's nothing to run yet. On desktop the controls are
+  hidden but keep their place (visibility), so the dish doesn't resize on Create life; on a phone the
+  floating play/pause and menu buttons appear with the world.
+
+## D39 — Life starts from a handful of founders
+
+**Decision:** a new world starts with 8 organisms (it was 60), in every scenario. The Population
+slider (New world) still goes from 1 to 300.
+
+- **Why:** with 60 the dish is full from the first frame, and the growth of a population, the first
+  thing evolution needs, is never seen. From 8, the visitor presses "Create life" and watches a few
+  organisms spread to fill the dish; the founding families are few enough to follow by colour.
+- **Measured** (20 seeds, 5,000 ticks, each scenario; 60 ticks a second at 1×):
+
+  | Scenario  | Died out, 6 / 8 / 60 | Ticks to reach 40, median, 6 / 8 |
+  | --------- | -------------------- | -------------------------------- |
+  | balanced  | 0 / 0 / 0            | 871 / 722                        |
+  | abundance | 0 / 0 / 0            | 657 / 593                        |
+  | scarcity  | 0 / 0 / 0            | 1304 / 1239                      |
+  | famine    | 1 / 1 / 0            | 871 / 722                        |
+  | seasons   | 0 / 0 / 0            | 790 / 693                        |
+
+  8 rather than 6: a little faster, no more fragile. The dish fills in about 12 seconds at 1×
+  (20 in scarcity). Famine is the one risk: about 1 seed in 20 dies out before the population takes
+  hold; Reset gives another start.
+- **Fewer founders, less variety.** The starting gene pool is 8 random genomes instead of 60, so
+  early evolution works from less variation; mutation adds it back over generations.
+- The share image (og-image/card.ts) keeps 60, so it shows a full dish and stays the same picture.

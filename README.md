@@ -6,6 +6,7 @@ Live at **[tinylife.esklab.com](https://tinylife.esklab.com)**.
 
 # Main features and functionalities
 
+- A start window over an empty dish: the title, one line about the project, and a Create life button, with an Advanced fold for the seed and the starting population.
 - A living 2D ecosystem: organisms seek food, manage energy, reproduce and die; food regenerates.
 - Inherited traits (speed, vision, metabolism, reproduction threshold) that mutate across generations.
 - Select any organism to inspect its traits and state.
@@ -24,7 +25,7 @@ src/
   sim/      Pure, deterministic simulation engine (no DOM, no React)
   render/   Canvas 2D drawing of world snapshots
   worker/   Runs the engine off the main thread: clock, message protocol, Worker host
-  ui/       React components: controls, inspector, charts
+  ui/       React components: start window, controls, inspector, charts
   main.tsx  App entry point
 docs/
   decisions.md   Log of design decisions and their rationale
