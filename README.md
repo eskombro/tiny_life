@@ -59,6 +59,12 @@ npm run bench      # measure how simulation speed scales with world size
 npm run og-image   # redraw the link-preview image (public/og-image.jpg); needs Chrome
 ```
 
+## Privacy
+
+Tiny Life collects no personal data: no accounts, cookies, analytics or trackers, and the simulation
+runs entirely in the browser. Display preferences (folded panels, the colour lens) are kept in the
+browser's local storage only. The same note is on the site, at [/privacy.html](https://tinylife.esklab.com/privacy.html).
+
 ## Deployment
 
 Every push to `main` runs [deploy.yml](.github/workflows/deploy.yml): lint, tests and build on

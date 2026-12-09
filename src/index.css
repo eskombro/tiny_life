@@ -359,7 +359,21 @@ input[type='range']:focus-visible {
 }
 
 /* In the desktop panel it stays pinned to the bottom-right corner; the settings scroll above it. */
-.app > .panel:not(.folded) .source-link {
+/* The links at the foot (Privacy, Source on GitHub): one row, pushed to the bottom. */
+.source-links {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  margin-top: auto;
+  padding-top: 18px;
+}
+
+.source-links .source-link {
+  margin: 0;
+  padding: 0;
+}
+
+.app > .panel:not(.folded) .source-links {
   position: sticky;
   bottom: 0;
   align-self: stretch;

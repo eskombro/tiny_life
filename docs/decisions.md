@@ -1001,3 +1001,21 @@ a tenth of a stride, so the organism pivots on a small circle, inside its reach.
 - **Runs change:** a seed grows a different world than before this rule.
 - `MIN_TURNING_STRIDE` (0.1) is a constant in world.ts, not a setting: it fixes a flaw rather
   than being a knob worth exploring.
+
+## D41 — A privacy note, not a policy or terms
+
+**Decision:** a short privacy note, as a static page (public/privacy.html) linked as "Privacy" next
+to "Source on GitHub", and the same text in the README. No terms and conditions.
+
+- **Why so little:** the site collects nothing. No accounts, forms, cookies, analytics or third-party
+  requests (the font is bundled, D27); the simulation runs in the browser. The only storage is
+  display preferences in localStorage, on the visitor's device, which is strictly necessary for a
+  feature they use, so it needs no consent banner. A note still answers the question for anyone
+  who wonders.
+- **No terms:** nothing is sold, no accounts, no user content. The code's MIT licence already says
+  "as is, without warranty".
+- **A static page, not part of the app:** it must be readable without JavaScript and without
+  starting a simulation; opened in a new tab, so a running world isn't lost.
+- **To revisit if anything starts collecting data:** analytics, a contact form, saving worlds
+  online, or server access logs (they hold IP addresses). The site's Caddy block keeps no log; a
+  global Caddy setting could still turn logging on.

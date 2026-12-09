@@ -1,12 +1,15 @@
 /** Where the code lives: Tiny Life is open source. */
 export const REPOSITORY_URL = 'https://github.com/eskombro/tiny_life'
 
+/** The privacy note: a static page (public/privacy.html). */
+export const PRIVACY_URL = '/privacy.html'
+
 /**
- * A small link to the repository, with GitHub's mark: at the foot of the panel (and of the phone
- * menu's Scenario tab). `compact`: the mark alone, for the folded panel's strip.
+ * Small links at the foot of the panel (and of the phone menu's Scenario tab): the privacy note, and
+ * the repository with GitHub's mark. `compact`: the mark alone, for the folded panel's strip.
  */
 export function SourceLink({ compact = false }: { compact?: boolean }) {
-  return (
+  const github = (
     <a
       className={compact ? 'source-link compact' : 'source-link'}
       href={REPOSITORY_URL}
@@ -18,6 +21,16 @@ export function SourceLink({ compact = false }: { compact?: boolean }) {
       <GitHubMark />
       {!compact && <span aria-hidden="true">Source on GitHub</span>}
     </a>
+  )
+  if (compact) return github
+  return (
+    <div className="source-links">
+      {/* A new tab, like the source link: leaving the page would end the run. */}
+      <a className="source-link" href={PRIVACY_URL} target="_blank" rel="noreferrer">
+        Privacy
+      </a>
+      {github}
+    </div>
   )
 }
 
