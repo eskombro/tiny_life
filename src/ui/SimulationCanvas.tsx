@@ -3,7 +3,7 @@ import { fitWorld, drawWorld } from '../render/renderer.ts'
 import { DEFAULT_CONFIG } from '../sim/config.ts'
 import { takeSnapshot } from '../sim/snapshot.ts'
 import { createWorld, step } from '../sim/world.ts'
-import { FixedStepClock } from './clock.ts'
+import { FixedStepClock } from '../worker/clock.ts'
 
 const TICKS_PER_SECOND = 60
 const MAX_TICKS_PER_FRAME = 10

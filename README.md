@@ -21,14 +21,15 @@ An open-source, browser-based artificial-life simulator where small organisms co
 src/
   sim/      Pure, deterministic simulation engine (no DOM, no React)
   render/   Canvas 2D drawing of world snapshots
+  worker/   Runs the engine off the main thread: clock, message protocol, Worker host
   ui/       React components: controls, inspector, charts
   main.tsx  App entry point
 docs/
   decisions.md   Log of design decisions and their rationale
 ```
 
-Dependencies flow one way: `ui → render → sim`. The engine knows nothing about how it is displayed,
-which keeps it testable and lets it run in a Web Worker. See [docs/decisions.md](docs/decisions.md).
+Dependencies flow one way: `ui → render → sim` and `ui → worker → sim`. The engine knows nothing
+about how it is displayed or where it runs, which keeps it testable and lets it run in a Web Worker. See [docs/decisions.md](docs/decisions.md).
 
 Built with TypeScript, React, Vite, Canvas 2D and Web Workers.
 

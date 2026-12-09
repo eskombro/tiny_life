@@ -241,3 +241,26 @@ the nearest-food scan was 71% of it (45% at 16×).
 − Snapshots and saved worlds must exclude the grid and rebuild it.
 − Exact distance ties may resolve differently from the old array scan (both deterministic); none
   occurred in the fingerprint runs.
+
+## D14 — The engine runs in a Web Worker; the page pulls snapshots
+
+**Context.** On the main thread, every tick competes with drawing and with React. At large populations
+a slow tick makes the whole page stutter. A Worker is a separate thread with no shared variables:
+the threads talk only through `postMessage`, which copies data, or *transfers* ArrayBuffers.
+
+**Decision.** A new layer, `src/worker/` (`ui → worker → sim`, enforced by ESLint):
+- `protocol.ts` lists every message as discriminated unions (`ToWorker`, `FromWorker`).
+- `host.ts` (`SimulationHost`) owns the world, the fixed-step clock (moved here from `ui/`) and the
+  restart after extinction. It knows nothing about Workers, so it is tested in Node.
+- The worker file is thin glue around the host (step 4.3).
+- **Pull, one in flight:** the page sends `requestSnapshot` and asks again only after the reply has
+  arrived. The worker ticks on its own timer, independently of the frame rate.
+- Snapshot buffers are transferred, not copied; snapshot arrays are typed `Float64Array<ArrayBuffer>`
+  so TypeScript rejects a `SharedArrayBuffer`, which cannot be transferred.
+
+**Consequences.**
++ A slow tick no longer delays drawing; a slow page never makes snapshots pile up.
++ Simulation speed is independent of the frame rate, which the speed control (step 5) will rely on.
++ The host is deterministic given its inputs: same ticks as stepping the world directly (tested).
+− What is drawn can be up to one snapshot behind the simulation (about one frame).
+− Every new feature that crosses the boundary needs a message type, on purpose: it is the API.

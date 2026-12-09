@@ -50,6 +50,28 @@ export default defineConfig([
           patterns: [
             { group: ['react', 'react-dom', 'react/*', 'react-dom/*'], message: 'src/sim must not depend on React.' },
             { group: ['**/render/**', '**/ui/**'], message: 'src/sim must not depend on outer layers.' },
+            { group: ['**/worker/**'], message: 'src/sim must not know it runs in a Worker.' },
+          ],
+        },
+      ],
+    },
+  },
+
+  // The worker layer runs the engine off the main thread: it may use sim, but not the page's code.
+  {
+    files: ['src/worker/**/*.ts'],
+    rules: {
+      'no-restricted-globals': [
+        'error',
+        { name: 'window', message: 'A Worker has no window.' },
+        { name: 'document', message: 'A Worker has no DOM.' },
+      ],
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            { group: ['react', 'react-dom', 'react/*', 'react-dom/*'], message: 'The worker must not depend on React.' },
+            { group: ['**/render/**', '**/ui/**'], message: 'The worker must not depend on the page (render, ui).' },
           ],
         },
       ],

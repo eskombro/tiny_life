@@ -5,7 +5,7 @@
  * per frame would make the simulation run twice as fast on a 120 Hz screen. Instead we accumulate
  * elapsed real time and run as many whole ticks as fit, carrying the remainder to the next frame.
  *
- * Real time lives HERE, in the UI layer. The engine only ever sees whole ticks, so determinism (D3)
+ * Real time lives HERE, outside the engine. The engine only ever sees whole ticks, so determinism (D3)
  * is untouched: how many ticks run per frame can vary, but each tick is identical.
  */
 export class FixedStepClock {
@@ -23,7 +23,7 @@ export class FixedStepClock {
   }
 
   /**
-   * Call once per frame with the current time in ms (requestAnimationFrame's timestamp).
+   * Call regularly with the current time in ms (e.g. performance.now()).
    * Returns how many ticks the simulation should run this frame.
    */
   advance(now: number): number {

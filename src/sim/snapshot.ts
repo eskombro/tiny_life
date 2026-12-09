@@ -49,11 +49,12 @@ export interface Snapshot {
   /**
    * Float64 (not Float32) because ids keep growing for the whole run: Float32 only stores integers
    * exactly up to 2^24 ≈ 16.7 million, which a long run can pass. Float64 is exact up to 2^53.
+   * `<ArrayBuffer>`: backed by a plain ArrayBuffer (not a SharedArrayBuffer), so it can be transferred.
    */
-  organisms: Float64Array
+  organisms: Float64Array<ArrayBuffer>
   foodCount: number
   /** Float32 is plenty for positions on screen, and halves the size. */
-  food: Float32Array
+  food: Float32Array<ArrayBuffer>
 }
 
 /** Copy the world into a fresh snapshot. The snapshot shares no memory with the world. */
