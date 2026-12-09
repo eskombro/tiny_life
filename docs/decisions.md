@@ -356,3 +356,78 @@ It moves, it can die while being watched, and a reset starts a world whose ids r
   descendant (speed 1.68, vision 67). Selection, visible organism by organism.
 − Details for a dead parent aren't available: the worker only knows living organisms. A lineage
   record (who descended from whom, with their genes) would be needed for a family tree.
+
+## D18 — Scenarios: a config plus a timeline the engine plays; events own their own state
+
+**Context.** Step 5.4: named starting points (Balanced, Abundance, Scarcity) and scripted ones
+(Famine at tick 3000–5000, alternating Seasons). Scripted events must hit exact ticks, or a
+scenario run couldn't be reproduced; and they must not fight the user's sliders over the config.
+
+**Decision.**
+- A scenario (`sim/scenarios.ts`) is a name, a description and a `SimConfig`. The config gains
+  `timeline: TimelineEvent[]` (`{ tick, label, foodFactor }`), read only at world creation, like
+  `initialPopulation`. Seed + config therefore reproduce a scenario run exactly.
+- **The engine plays the timeline**: `applyDueEvents` runs after the tick counter advances (and at
+  creation, for tick 0), so at tick T the events for T are in effect and visible in its snapshot.
+- **Events don't edit the config.** They set the world's own `foodFactor`, which multiplies food
+  growth. The config has one writer (the user, through sliders); the timeline has its own state.
+  So nothing has to be synced back to the page, a slider move can't be overwritten by the next
+  event, and a restart after extinction replays the timeline from the start. The HUD shows the
+  current event (`Famine (food ×0.2)`).
+- Choosing a scenario starts a new world from its config. "Scenario defaults" puts the sliders back
+  to the scenario's values, and highlights compare against them.
+
+**Tuning, measured** (10 seeds, 15,000 ticks, `scratchpad` script):
+
+| Scenario | Extinct | Lowest population after tick 500 |
+|---|---|---|
+| Balanced | 0/10 | 33 |
+| Abundance | 0/10 | 135 (average 221) |
+| Scarcity | 0/10 | 11 |
+| Famine, ×0.05 (first try) | **6/10** | 0 |
+| Famine, ×0.2 (adopted) | 0/10 | 2 (median ≈ 5) |
+| Seasons ×2 / ×0.2 (first try) | 0/10 | 1 |
+| Seasons ×2 / ×0.3 (adopted) | 0/10 | 6 (median ≈ 11) |
+
+**Consequences.**
++ Experiments are reproducible again, and the user's live changes still work alongside events.
+− Events can only scale food growth. Other kinds of events (changing mutation, moving food) would
+  each need their own world state, on the same principle: never a second writer to the config.
+
+## D19 — Stats history: measured in the engine, kept by the worker, in fixed memory
+
+**Context.** Step 6: charts of population and of evolving traits over a whole run. A run can last
+hours at 16× (≈ 3.5 million ticks per hour), and seed + config must keep reproducing it.
+
+**Decision.**
+- **Where it's measured: in the engine.** `sim/stats.ts` turns a world into one row of numbers
+  (`STAT` offsets, like a snapshot): population, food, the timeline's food factor, mean generation,
+  and the mean and standard deviation of each tracked trait (hue excluded: neutral, and an angle).
+  Pure and deterministic, so scripts with no UI measure the same thing the charts show.
+- **Where it's kept: in the worker**, not rebuilt on the page from snapshots. The worker sees every
+  tick; the page only sees the snapshots it happens to draw (every 16th tick at 16×, irregularly).
+  Sampling by tick (every 10 ticks) makes the history independent of speed and frame rate.
+- **Fixed memory: buckets that double.** `sim/history.ts` keeps at most 512 rows (≈ 57 KB). Each row
+  is the *average* of a bucket of samples (min and max for the population); when full, rows merge
+  in pairs and buckets double. The history always covers the whole run, in 256–512 rows.
+  Averaging rather than dropping every other sample avoids **aliasing**: a rhythm faster than the
+  gap between kept samples (Seasons) would otherwise show up as a false, slower one.
+- **Transport: pulled, like snapshots.** `requestHistory` → `{ type: 'history' }`, rows transferred.
+  Only the charts ask, a few times a second; the snapshot message stays as small as before.
+- A new world (reset, scenario, restart after extinction) starts a new history.
+
+**Rejected.** Appending new rows to the page each frame: the page would have to mirror the merges
+exactly. Sending the history to the page in full is cheaper to reason about, and at 57 KB, cheap.
+
+**First reading** (Famine and Balanced, seed 1, 15,000 ticks; identical until tick 3000):
+
+| at tick 15,000 | Balanced | Famine (survived a drop to 6) |
+|---|---|---|
+| Reproduction threshold | 153 ± 21 | 175 ± 6 |
+| Metabolism | 0.63 ± 0.12 | 0.54 ± 0.05 |
+| Speed | 1.85 ± 0.28 | 1.60 ± 0.06 |
+| Mean generation | 12.3 | 9.5 |
+
+The famine is a **bottleneck**: the few survivors were thrifty (high threshold, low metabolism),
+and the spread of every trait collapsed. Their descendants inherit that narrow range ten thousand
+ticks later.

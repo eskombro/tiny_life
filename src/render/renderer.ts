@@ -194,6 +194,7 @@ function drawHud(ctx: CanvasRenderingContext2D, snap: Snapshot, viewport: Viewpo
   ctx.font = '12px system-ui, -apple-system, sans-serif'
   ctx.fillStyle = COLORS.hud
   ctx.textBaseline = 'bottom'
-  const text = `seed ${snap.seed}   ·   tick ${snap.tick}   ·   ${snap.organismCount} organisms   ·   ${snap.foodCount} food`
+  let text = `seed ${snap.seed}   ·   tick ${snap.tick}   ·   ${snap.organismCount} organisms   ·   ${snap.foodCount} food`
+  if (snap.eventLabel !== null) text += `   ·   ${snap.eventLabel} (food ×${snap.foodFactor})`
   ctx.fillText(text, viewport.offsetX, viewport.offsetY - 6)
 }

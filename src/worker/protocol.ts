@@ -19,6 +19,7 @@
  */
 
 import type { SimConfig } from '../sim/config.ts'
+import type { HistoryData } from '../sim/history.ts'
 import type { OrganismDetails } from '../sim/inspect.ts'
 import type { Snapshot } from '../sim/snapshot.ts'
 
@@ -30,6 +31,11 @@ export type ToWorker =
   /** Create a new world (at startup, and for "reset"). Keeps the pause state and speed. */
   | { type: 'init'; config: SimConfig; seed: number }
   | { type: 'requestSnapshot' }
+  /**
+   * Ask for the stats history (sim/history.ts). Pulled like snapshots, but only by whoever shows
+   * charts, and far less often: a few times per second is plenty for a chart.
+   */
+  | { type: 'requestHistory' }
   | { type: 'setPaused'; paused: boolean }
   /** Simulation ticks per real second (TICKS_PER_SECOND = normal). Must be > 0: pausing is separate. */
   | { type: 'setSpeed'; ticksPerSecond: number }
@@ -55,12 +61,10 @@ export interface Selection {
   details: OrganismDetails | null
 }
 
-/** Worker → page. The seed is in the snapshot (it changes when an extinct world restarts). */
-export type FromWorker = {
-  type: 'snapshot'
-  snapshot: Snapshot
-  selection: Selection | null
-}
+/** Worker → page. The seed is in each reply (it changes when an extinct world restarts). */
+export type FromWorker =
+  | { type: 'snapshot'; snapshot: Snapshot; selection: Selection | null }
+  | { type: 'history'; history: HistoryData }
 
 /**
  * The buffers to transfer with a message. Transferring moves the memory to the other thread
@@ -68,5 +72,10 @@ export type FromWorker = {
  * the worker makes a fresh snapshot each time and never looks at an old one again.
  */
 export function transferables(msg: FromWorker): ArrayBuffer[] {
-  return [msg.snapshot.organisms.buffer, msg.snapshot.food.buffer]
+  switch (msg.type) {
+    case 'snapshot':
+      return [msg.snapshot.organisms.buffer, msg.snapshot.food.buffer]
+    case 'history':
+      return [msg.history.rows.buffer]
+  }
 }

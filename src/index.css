@@ -426,3 +426,70 @@ input[type='range']:focus-visible {
   height: 100%;
   background: var(--accent);
 }
+
+/* Scenario picker, at the top of the panel. */
+.scenario {
+  padding-bottom: 14px;
+  margin-bottom: 14px;
+  border-bottom: 1px solid #1e2a36;
+}
+
+.scenario-select {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.scenario select {
+  flex: 1;
+  max-width: 150px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--fg);
+  background: #18222d;
+  border: 1px solid #263443;
+  border-radius: 8px;
+  padding: 5px 8px;
+  cursor: pointer;
+}
+
+.scenario select:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.scenario-description {
+  margin: 10px 0 0;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--muted);
+}
+
+.timeline {
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 12px;
+}
+
+.timeline li {
+  display: grid;
+  grid-template-columns: 74px 1fr auto;
+  padding: 2px 0;
+}
+
+.timeline-tick,
+.timeline-factor {
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+
+.timeline li.timeline-more {
+  display: block;
+  color: var(--muted);
+  font-style: italic;
+}

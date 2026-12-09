@@ -1,4 +1,4 @@
-import { DEFAULT_CONFIG, type SimConfig } from '../sim/config.ts'
+import type { SimConfig } from '../sim/config.ts'
 
 /**
  * One slider = one entry in this table: how to read its value from the config, and how to build a
@@ -141,16 +141,24 @@ const SECTIONS: Section[] = [
 /**
  * The environment's settings as sliders. Everything except "New world" acts on the running world
  * immediately (see setConfig in src/sim/world.ts).
+ *
+ * `baseline` is the current scenario's config: values that differ from it are highlighted, and
+ * "Scenario defaults" puts every slider back to it.
  */
-export function EnvironmentPanel({ config, onChange }: { config: SimConfig; onChange: (next: SimConfig) => void }) {
-  const isDefault = config === DEFAULT_CONFIG
+export function EnvironmentPanel(props: {
+  config: SimConfig
+  baseline: SimConfig
+  onChange: (next: SimConfig) => void
+}) {
+  const { config, baseline, onChange } = props
+  const isBaseline = config === baseline
 
   return (
-    <aside className="panel" aria-label="Environment">
+    <>
       <header className="panel-header">
         <h2>Environment</h2>
-        <button type="button" onClick={() => onChange(DEFAULT_CONFIG)} disabled={isDefault}>
-          Defaults
+        <button type="button" onClick={() => onChange(baseline)} disabled={isBaseline}>
+          Scenario defaults
         </button>
       </header>
 
@@ -162,7 +170,7 @@ export function EnvironmentPanel({ config, onChange }: { config: SimConfig; onCh
           </h3>
           {section.sliders.map((def) => {
             const value = def.get(config)
-            const changed = value !== def.get(DEFAULT_CONFIG)
+            const changed = value !== def.get(baseline)
             return (
               <label key={def.label} className="setting" title={def.help}>
                 <span className="setting-label">{def.label}</span>
@@ -180,6 +188,6 @@ export function EnvironmentPanel({ config, onChange }: { config: SimConfig; onCh
           })}
         </section>
       ))}
-    </aside>
+    </>
   )
 }

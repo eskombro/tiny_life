@@ -10,6 +10,7 @@
  */
 
 import type { SimConfig } from '../sim/config.ts'
+import type { HistoryData } from '../sim/history.ts'
 import type { Snapshot } from '../sim/snapshot.ts'
 import type { FromWorker, Selection, ToWorker } from '../worker/protocol.ts'
 
@@ -18,9 +19,12 @@ export class SimulationClient {
   latest: Snapshot | null = null
   /** The followed organism, as of the latest snapshot (see Selection in protocol.ts). */
   selection: Selection | null = null
+  /** The latest stats history received (only arrives if someone calls requestHistory). */
+  history: HistoryData | null = null
 
   private worker: Worker | null = null
   private waitingForSnapshot = false
+  private waitingForHistory = false
 
   /** Start a worker running a new world. Stops any previous worker first. */
   start(config: SimConfig, seed: number): void {
@@ -28,9 +32,18 @@ export class SimulationClient {
     // Vite recognises `new Worker(new URL(...), { type: 'module' })` and bundles the worker file.
     const worker = new Worker(new URL('../worker/simulation.worker.ts', import.meta.url), { type: 'module' })
     worker.onmessage = (event: MessageEvent<FromWorker>) => {
-      this.latest = event.data.snapshot
-      this.selection = event.data.selection
-      this.waitingForSnapshot = false
+      const msg = event.data
+      switch (msg.type) {
+        case 'snapshot':
+          this.latest = msg.snapshot
+          this.selection = msg.selection
+          this.waitingForSnapshot = false
+          break
+        case 'history':
+          this.history = msg.history
+          this.waitingForHistory = false
+          break
+      }
     }
     worker.onerror = (event) => console.error('Simulation worker error:', event.message)
     this.worker = worker
@@ -42,7 +55,9 @@ export class SimulationClient {
     this.worker?.terminate()
     this.worker = null
     this.waitingForSnapshot = false
+    this.waitingForHistory = false
     this.selection = null
+    this.history = null
   }
 
   /** Follow an organism (null: stop following). */
@@ -59,5 +74,12 @@ export class SimulationClient {
     if (!this.worker || this.waitingForSnapshot) return
     this.send({ type: 'requestSnapshot' })
     this.waitingForSnapshot = true
+  }
+
+  /** Ask for the stats history, unless a request is already on its way. */
+  requestHistory(): void {
+    if (!this.worker || this.waitingForHistory) return
+    this.send({ type: 'requestHistory' })
+    this.waitingForHistory = true
   }
 }

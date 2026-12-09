@@ -6,7 +6,7 @@
  * only snapshots of it (see docs/decisions.md, D8).
  */
 
-import type { SimConfig } from './config.ts'
+import type { SimConfig, TimelineEvent } from './config.ts'
 import { energyBurned, energyFromPellet } from './energy.ts'
 import { angleDiff, clamp } from './math.ts'
 import { express, mutate, randomGenes, type Genes, type Traits } from './genome.ts'
@@ -48,6 +48,16 @@ export interface World {
   config: SimConfig
   /** The seed this world was created from: with `config`, all it takes to reproduce the run. */
   seed: number
+  /**
+   * The timeline this world plays (copied from the config at creation), how much of it has been
+   * applied, and its current effect. Owned by the world, not the config: see D18.
+   */
+  timeline: TimelineEvent[]
+  eventsApplied: number
+  /** Multiplier on food growth set by the latest timeline event (1 without events). */
+  foodFactor: number
+  /** Label of the latest applied event, or null. */
+  eventLabel: string | null
   /** Simulation time. The only clock the engine knows (D3). */
   tick: number
   /** The world's single source of randomness. */
@@ -67,7 +77,8 @@ export interface World {
  * Replace the config of a running world (e.g. from a slider). Takes effect from the next tick.
  *
  * Most fields are read every tick, so they act at once. A few only matter when a world is created
- * (initialPopulation, initialFood, initialEnergy): changing them has no effect until a new world.
+ * (initialPopulation, initialFood, initialEnergy, timeline): changing them has no effect until a new
+ * world. The world keeps its own copy of the timeline and its progress through it.
  * The size cannot change at all: the food grid and every position were built for it.
  *
  * Note: a run is reproducible from its seed and config only if the config isn't changed mid-run
@@ -85,6 +96,10 @@ export function createWorld(config: SimConfig, seed: number): World {
   const world: World = {
     config,
     seed,
+    timeline: config.timeline,
+    eventsApplied: 0,
+    foodFactor: 1,
+    eventLabel: null,
     tick: 0,
     rng: Rng.fromSeed(seed),
     nextId: 1,
@@ -95,6 +110,7 @@ export function createWorld(config: SimConfig, seed: number): World {
   // Order matters for determinism: food first, then organisms, each in a fixed loop.
   for (let i = 0; i < config.initialFood; i++) addFood(world)
   for (let i = 0; i < config.initialPopulation; i++) world.organisms.push(spawnInitialOrganism(world))
+  applyDueEvents(world) // events at tick 0
   return world
 }
 
@@ -161,6 +177,20 @@ export function step(world: World): void {
   growFood(world)
 
   world.tick++
+  applyDueEvents(world)
+}
+
+/**
+ * Apply every timeline event whose tick has come. Called after the tick counter advances, so that
+ * at tick T, events scheduled for T are already in effect (and visible in a snapshot of tick T).
+ */
+function applyDueEvents(world: World): void {
+  while (world.eventsApplied < world.timeline.length && world.timeline[world.eventsApplied].tick <= world.tick) {
+    const event = world.timeline[world.eventsApplied]
+    world.foodFactor = event.foodFactor
+    world.eventLabel = event.label
+    world.eventsApplied++
+  }
 }
 
 /** Add this tick's new pellets, according to the configured growth kind, never beyond maxFood. */
@@ -169,7 +199,7 @@ function growFood(world: World): void {
   const growth = config.foodGrowth
   switch (growth.kind) {
     case 'uniform': {
-      const count = stochasticRound(growth.pelletsPerTick, rng)
+      const count = stochasticRound(growth.pelletsPerTick * world.foodFactor, rng)
       for (let i = 0; i < count && world.food.length < config.maxFood; i++) addFood(world)
       return
     }

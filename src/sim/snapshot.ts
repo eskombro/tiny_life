@@ -44,6 +44,9 @@ export interface Snapshot {
   /** Which world this is a picture of (see World.seed). */
   seed: number
   tick: number
+  /** The timeline's current effect (see World.foodFactor / eventLabel). */
+  foodFactor: number
+  eventLabel: string | null
   width: number
   height: number
   organismRadius: number
@@ -88,6 +91,8 @@ export function takeSnapshot(world: World): Snapshot {
   return {
     seed: world.seed,
     tick: world.tick,
+    foodFactor: world.foodFactor,
+    eventLabel: world.eventLabel,
     width: config.width,
     height: config.height,
     organismRadius: config.organismRadius,

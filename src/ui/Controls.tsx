@@ -1,6 +1,7 @@
 import { useEffect, useState, type CSSProperties, type MouseEvent } from 'react'
 import type { SimConfig } from '../sim/config.ts'
 import { TICKS_PER_SECOND } from '../worker/protocol.ts'
+import { randomSeed } from './seed.ts'
 import type { SimulationClient } from './simulationClient.ts'
 
 /** The speed slider's notches, as multiples of normal speed (TICKS_PER_SECOND). 0 = paused. */
@@ -9,8 +10,6 @@ const NORMAL_SPEED_INDEX = SPEEDS.indexOf(1)
 
 const speedLabel = (multiplier: number) => (multiplier === 0.5 ? '½×' : `${multiplier}×`)
 
-/** A fresh seed for "reset". Randomness is fine here: this is the UI, not the engine (D3). */
-const randomSeed = () => Math.floor(Math.random() * 1_000_000)
 
 /**
  * Speed slider (0 = paused), step, reset.

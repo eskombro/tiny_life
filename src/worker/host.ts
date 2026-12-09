@@ -7,6 +7,7 @@
  * the same reason src/sim stays pure.
  */
 
+import { History } from '../sim/history.ts'
 import { describeOrganism, findOrganism } from '../sim/inspect.ts'
 import { takeSnapshot } from '../sim/snapshot.ts'
 import { createWorld, setConfig, step, type World } from '../sim/world.ts'
@@ -23,6 +24,7 @@ export class SimulationHost {
   private world: World | null = null
   private paused = false
   private selection: Selection | null = null
+  private history = new History()
   private readonly clock = new FixedStepClock(TICKS_PER_SECOND, MAX_TICKS_PER_ADVANCE)
 
   /** React to one message from the page. Returns the reply to post back, if any. */
@@ -35,6 +37,9 @@ export class SimulationHost {
         // Messages arrive in the order they were sent, so 'init' always comes first in practice.
         if (!this.world) return null
         return { type: 'snapshot', snapshot: takeSnapshot(this.world), selection: this.updateSelection() }
+      case 'requestHistory':
+        if (!this.world) return null
+        return { type: 'history', history: this.history.export(this.world) }
       case 'setPaused':
         this.paused = msg.paused
         return null
@@ -79,17 +84,22 @@ export class SimulationHost {
 
   private run(ticks: number): number {
     if (!this.world) return 0
-    for (let i = 0; i < ticks; i++) step(this.world)
+    for (let i = 0; i < ticks; i++) {
+      step(this.world)
+      this.history.record(this.world)
+    }
 
     // If the population dies out, start a fresh world with the next seed.
     if (this.world.organisms.length === 0) this.newWorld(createWorld(this.world.config, this.world.seed + 1))
     return ticks
   }
 
-  /** Every new world goes through here, so the selection can never outlive its world. */
+  /** Every new world goes through here, so the selection and history can never outlive their world. */
   private newWorld(world: World): void {
     this.world = world
     this.selection = null
+    this.history = new History()
+    this.history.record(world) // tick 0
   }
 
   /** Refresh the followed organism's details. Once it has died, keep its last details. */

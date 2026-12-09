@@ -1,15 +1,23 @@
 import { describe, expect, it } from 'vitest'
 import { DEFAULT_CONFIG, type SimConfig } from '../sim/config.ts'
+import type { HistoryData } from '../sim/history.ts'
 import { takeSnapshot } from '../sim/snapshot.ts'
 import { createWorld, step } from '../sim/world.ts'
 import { MAX_TICKS_PER_ADVANCE, SimulationHost } from './host.ts'
 import { TICKS_PER_SECOND, transferables, type FromWorker } from './protocol.ts'
 
 /** Ask the host for a snapshot, failing the test if it doesn't send one. */
-function snapshotOf(host: SimulationHost): FromWorker {
+function snapshotOf(host: SimulationHost): Extract<FromWorker, { type: 'snapshot' }> {
   const reply = host.handle({ type: 'requestSnapshot' })
-  if (!reply) throw new Error('expected a snapshot reply')
+  if (reply?.type !== 'snapshot') throw new Error('expected a snapshot reply')
   return reply
+}
+
+/** Same for the stats history. */
+function historyOf(host: SimulationHost): HistoryData {
+  const reply = host.handle({ type: 'requestHistory' })
+  if (reply?.type !== 'history') throw new Error('expected a history reply')
+  return reply.history
 }
 
 /** Call advance() like a timer firing every `intervalMs`, for `seconds` of real time. */
@@ -249,6 +257,31 @@ describe('SimulationHost selection', () => {
   })
 })
 
+describe('SimulationHost history', () => {
+  it('records from tick 0 and sends it on request', () => {
+    const host = new SimulationHost()
+    host.handle({ type: 'init', config: DEFAULT_CONFIG, seed: 4 })
+    for (let i = 0; i < 25; i++) host.handle({ type: 'stepOnce' })
+    const history = historyOf(host)
+    expect(history.seed).toBe(4)
+    expect(history.length).toBe(3) // ticks 0, 10, 20
+  })
+
+  it('starts a new history with a new world', () => {
+    const host = new SimulationHost()
+    host.handle({ type: 'init', config: DEFAULT_CONFIG, seed: 4 })
+    for (let i = 0; i < 25; i++) host.handle({ type: 'stepOnce' })
+    host.handle({ type: 'init', config: DEFAULT_CONFIG, seed: 5 })
+    const history = historyOf(host)
+    expect(history.seed).toBe(5)
+    expect(history.length).toBe(1)
+  })
+
+  it('has nothing to send before init', () => {
+    expect(new SimulationHost().handle({ type: 'requestHistory' })).toBeNull()
+  })
+})
+
 describe('transferables', () => {
   it('moves the snapshot buffers: the receiver gets the data, the sender keeps empty arrays', () => {
     const host = new SimulationHost()
@@ -263,5 +296,15 @@ describe('transferables', () => {
     expect(received.snapshot.food).toEqual(before.food)
     expect(sent.snapshot.organisms.length).toBe(0) // "detached": the memory now belongs to the receiver
     expect(sent.snapshot.food.length).toBe(0)
+  })
+
+  it('moves the history rows', () => {
+    const host = new SimulationHost()
+    host.handle({ type: 'init', config: DEFAULT_CONFIG, seed: 1 })
+    const sent = host.handle({ type: 'requestHistory' })!
+    if (sent.type !== 'history') throw new Error('expected history')
+    const received = structuredClone(sent, { transfer: transferables(sent) })
+    expect(received.history.length).toBe(1)
+    expect(sent.history.rows.length).toBe(0)
   })
 })

@@ -62,6 +62,25 @@ export interface SimConfig {
   /** Maximum heading change per tick when steering towards food, in radians. */
   maxTurn: number
   energy: EnergyParams
+  /**
+   * Scheduled events, sorted by tick. Only read when a world is created (like initialPopulation):
+   * a new world replays it from the start. Part of the config so that seed + config reproduce a
+   * scenario run exactly.
+   */
+  timeline: TimelineEvent[]
+}
+
+/**
+ * A scheduled change in the environment (scenarios, D18). Events don't edit the config (the user
+ * owns it, through the sliders): they set the world's own `foodFactor`, which multiplies food growth.
+ */
+export interface TimelineEvent {
+  /** The tick from which the event is in effect. */
+  tick: number
+  /** Shown to the user, e.g. "Famine". */
+  label: string
+  /** Multiplier on food growth from this tick on (1 = normal, 0 = none). */
+  foodFactor: number
 }
 
 export const DEFAULT_CONFIG: SimConfig = {
@@ -86,4 +105,5 @@ export const DEFAULT_CONFIG: SimConfig = {
     visionExponent: 1,
     pelletEnergy: 30,
   },
+  timeline: [],
 }
