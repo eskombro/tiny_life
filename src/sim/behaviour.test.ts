@@ -11,7 +11,8 @@ import { createWorld, step, type Organism, type World } from './world.ts'
 const MID_GENES: Genes = { speed: 0.5, vision: 0.5, metabolism: 0.5, reproductionThreshold: 0.5, hue: 0.5 }
 
 function emptyWorld(): World {
-  return createWorld({ ...DEFAULT_CONFIG, initialPopulation: 0, initialFood: 0 }, 1)
+  const noGrowth = { kind: 'uniform', pelletsPerTick: 0 } as const
+  return createWorld({ ...DEFAULT_CONFIG, initialPopulation: 0, initialFood: 0, foodGrowth: noGrowth }, 1)
 }
 
 function addOrganism(world: World, x: number, y: number, heading = 0): Organism {
@@ -101,8 +102,11 @@ describe('eating', () => {
 describe('the point of eating', () => {
   it('organisms live longer in a world with food than in a barren one', () => {
     const ticksUntilExtinct = (initialFood: number) => {
-      const world = createWorld({ ...DEFAULT_CONFIG, initialFood }, 7)
-      while (world.organisms.length > 0) step(world)
+      // No regrowth: with it, the population might never die out and this would loop forever.
+      const noGrowth = { kind: 'uniform', pelletsPerTick: 0 } as const
+      const world = createWorld({ ...DEFAULT_CONFIG, initialFood, foodGrowth: noGrowth }, 7)
+      // Safety limit: a test should fail, never hang.
+      while (world.organisms.length > 0 && world.tick < 100_000) step(world)
       return world.tick
     }
     expect(ticksUntilExtinct(400)).toBeGreaterThan(ticksUntilExtinct(0))

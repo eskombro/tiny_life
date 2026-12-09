@@ -161,3 +161,23 @@ routing 60+ frames per second through React state would re-render components for
 + No React overhead per frame.
 − Anything React shows about the live simulation (stats, inspector) must be pulled at a low rate,
   not pushed every frame. To be designed in step 5.
+
+## D11 — Food grows at a constant income; growth kinds are a discriminated union
+
+**Context.** Without regrowth, organisms clear the world in seconds and eating only delays extinction.
+Several growth models are interesting (uniform, spreading patches, fertile regions); we start with one.
+
+**Decision.**
+- `uniform` growth: on average `pelletsPerTick` new pellets per tick, placed anywhere, capped at `maxFood`.
+  Fractional rates use stochastic rounding (0.4 -> 0 or 1, averaging 0.4), which always draws exactly one
+  random number per tick so the RNG stays in step.
+- Constant income rather than "refill the gaps": the world's energy budget is explicit,
+  `pelletsPerTick × pelletEnergy` per tick, which roughly sets the carrying capacity.
+  Scenarios (famine, abundance) are then just different rates.
+- `SimConfig.foodGrowth` is a discriminated union on `kind`. `growFood` switches on it, ending with a
+  `never` check, so adding a kind without handling it is a compile error (verified).
+- Food grows at the end of a tick, after organisms act and the dead are removed.
+
+**Consequences.**
++ Spreading (b) and regions (c) can be added as new kinds without touching existing behaviour.
++ Carrying capacity is easy to reason about and to tune.

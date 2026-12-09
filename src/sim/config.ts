@@ -18,12 +18,30 @@ export interface EnergyParams {
   pelletEnergy: number
 }
 
+/**
+ * How food grows back. A discriminated union: each `kind` carries only the parameters it needs.
+ * Planned later: 'spreading' (pellets sprout near existing ones) and 'regions' (fertile zones).
+ */
+export type FoodGrowth = {
+  /** Pellets appear anywhere, at a constant average rate. */
+  kind: 'uniform'
+  /**
+   * Average new pellets per tick (may be fractional: 0.4 = one pellet every 2.5 ticks on average).
+   * Energy entering the world per tick = pelletsPerTick × pelletEnergy: this sets how many
+   * organisms the world can support.
+   */
+  pelletsPerTick: number
+}
+
 export interface SimConfig {
   /** World size in world units. Organisms bounce off the edges. */
   width: number
   height: number
   initialPopulation: number
   initialFood: number
+  /** Food stops growing at this many pellets. */
+  maxFood: number
+  foodGrowth: FoodGrowth
   /** Energy each organism starts with. */
   initialEnergy: number
   /** Body radius of every organism, in world units. A pellet within this distance can be eaten. */
@@ -40,6 +58,8 @@ export const DEFAULT_CONFIG: SimConfig = {
   height: 700,
   initialPopulation: 60,
   initialFood: 200,
+  maxFood: 300,
+  foodGrowth: { kind: 'uniform', pelletsPerTick: 0.5 },
   initialEnergy: 100,
   organismRadius: 5,
   wanderTurn: 0.15,

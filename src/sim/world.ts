@@ -68,6 +68,7 @@ export function createWorld(config: SimConfig, seed: number): World {
  *   1. each organism, in array order:
  *        sense (nearest visible food) -> steer -> move -> bounce off walls -> eat -> burn energy -> age
  *   2. remove organisms whose energy ran out
+ *   3. grow new food
  *
  * Known bias: organisms earlier in the array act first, so they win ties for the same pellet.
  * Deterministic, but not fair. Shuffling the order each tick (with the seeded RNG) would fix it.
@@ -113,7 +114,38 @@ export function step(world: World): void {
   // filter() keeps survivors in their original order: removal never reshuffles anyone.
   world.organisms = world.organisms.filter((org) => org.energy > 0)
 
+  growFood(world)
+
   world.tick++
+}
+
+/** Add this tick's new pellets, according to the configured growth kind, never beyond maxFood. */
+function growFood(world: World): void {
+  const { config, rng } = world
+  const growth = config.foodGrowth
+  switch (growth.kind) {
+    case 'uniform': {
+      const count = stochasticRound(growth.pelletsPerTick, rng)
+      for (let i = 0; i < count && world.food.length < config.maxFood; i++) world.food.push(spawnFood(world))
+      return
+    }
+    default: {
+      // Exhaustiveness check: if a new kind is added to FoodGrowth but not handled above,
+      // `growth` is not `never` here and TypeScript refuses to compile.
+      const unhandled: never = growth.kind
+      throw new Error(`Unknown food growth kind: ${unhandled}`)
+    }
+  }
+}
+
+/**
+ * Round a fractional amount to a whole number, randomly but fair on average:
+ * 2.3 -> 2 (70% of the time) or 3 (30%). Always draws exactly one random number, so the RNG
+ * is consumed identically every tick whatever the result.
+ */
+function stochasticRound(x: number, rng: Rng): number {
+  const whole = Math.floor(x)
+  return whole + (rng.chance(x - whole) ? 1 : 0)
 }
 
 /**
