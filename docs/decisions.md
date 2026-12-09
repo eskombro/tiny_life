@@ -72,3 +72,19 @@ documentation. Vitest, because it reuses Vite's config and needs no setup.
 
 **Consequences.**
 − ESLint is slower than Oxlint; irrelevant at our codebase size. Switching later is a config-only change.
+
+## D6 — RNG: sfc32 seeded by splitmix32; determinism is per JavaScript engine
+
+**Context.** `Math.random()` cannot be seeded or saved. The common one-liner (mulberry32) has a
+32-bit state: its sequence repeats after ~4 billion draws, which a busy simulation reaches in hours.
+
+**Decision.** `src/sim/rng.ts` implements sfc32 (128-bit state), seeded via splitmix32, with
+`getState()` / `Rng.fromState()` so a world's randomness can be saved and resumed exactly.
+A test pins the first outputs for seed 42 so the algorithm cannot change silently.
+
+**Consequences.**
++ Long, high-quality streams; exact save/replay.
+− `Math.log`, `Math.cos`, `Math.sin`… are not required by the JS spec to return bit-identical results
+  across engines (V8, SpiderMonkey, JavaScriptCore). So a run is reproducible on the same browser
+  engine, but may diverge after many ticks across browsers. Accepted: cross-browser bit-exactness
+  would mean avoiding all transcendental functions, a cost not worth paying now.
