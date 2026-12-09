@@ -599,3 +599,22 @@ and organisms were too small for their faces.
 - **Landscape phones** (~850 × 390) now get the phone layout too (`max-height: 500px`), with the menu
   as a side panel on the right: their spare space is beside the dish.
 - **Inspector on phones**: hidden while the menu is open, at most a third of the screen tall.
+
+## D26 — Deployment: built and checked on GitHub, published as static files by Caddy
+
+**Context.** Tiny Life is a static site (client-side only), deployed to the same VPS as the other
+esklab projects, at tinylife.esklab.com, on every push to `main`.
+
+**Decision.** The esklab site's pattern (same SSH action, same secrets, files in
+`/var/www/<site>`, a Caddy snippet in `/etc/caddy/sites/`), with one difference: the site must be
+**built** first, so the build happens on GitHub Actions, not on the VPS.
+- **Lint, tests and build gate the deploy**: a failing check never reaches the site. The VPS needs
+  no Node and no clone of the repository: `dist/` and the Caddy snippet are copied to
+  `~/tinylife-deploy` (`appleboy/scp-action`), then published (`appleboy/ssh-action`).
+- **No broken moment during a deploy**: Vite names files by content hash, so the new files are
+  copied first (old ones kept), then `index.html`, then the old files are removed. A visitor never
+  gets an index.html that names files not there yet.
+- **Caching**: hashed files under `/assets/` are cached for a year (`immutable`): a change gives a new
+  name. `index.html` is `no-cache`: always checked, so a new version is picked up at once.
+- A final step checks the site answers 200; only a warning, since on the first deploy DNS or the
+  certificate may still be on their way.

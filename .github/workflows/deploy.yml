@@ -1,0 +1,86 @@
+name: Deploy VPS
+
+# Every push to main is checked, built and, if all is green, deployed to tinylife.esklab.com.
+# Never runs on pull requests, so code from forks can't reach the secrets or the VPS.
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-site
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Check, build and deploy to VPS
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      # The checks gate the deploy: a failing test never reaches the site.
+      - name: Lint
+        run: npm run lint
+
+      - name: Test
+        run: npx vitest run
+
+      # `build` also typechecks (tsc -b) before bundling.
+      - name: Build
+        run: npm run build
+
+      # The built site and its Caddy snippet go to a staging folder on the VPS; the next step
+      # publishes them. The VPS needs neither Node nor a clone of the repository.
+      - name: Upload to VPS
+        uses: appleboy/scp-action@v0.1.7
+        with:
+          # Read from secrets, or from variables if saved there instead.
+          host: ${{ secrets.VPS_HOST || vars.VPS_HOST }}
+          username: ${{ secrets.VPS_USERNAME || vars.VPS_USERNAME }}
+          key: ${{ secrets.VPS_SSH_KEY }}
+          source: dist,caddy/Caddyfile.snippet
+          target: tinylife-deploy
+          rm: true # empty the staging folder first: no files left over from an older build
+
+      - name: Publish on VPS
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: ${{ secrets.VPS_HOST || vars.VPS_HOST }}
+          username: ${{ secrets.VPS_USERNAME || vars.VPS_USERNAME }}
+          key: ${{ secrets.VPS_SSH_KEY }}
+          script: |
+            set -e
+            cd ~/tinylife-deploy
+            test -f dist/index.html
+            sudo mkdir -p /var/www/tinylife
+            # Two passes, so a visitor never gets an index.html naming files that aren't there yet:
+            # first the new hashed files (old ones stay), then index.html, removing the old files.
+            sudo rsync -a --exclude index.html dist/ /var/www/tinylife/
+            sudo rsync -a --delete dist/ /var/www/tinylife/
+            sudo cp caddy/Caddyfile.snippet /etc/caddy/sites/tinylife.caddy
+            sudo systemctl reload caddy
+
+      # A warning rather than a failure: on the very first deploy, DNS or the certificate may
+      # still be on its way.
+      - name: Check the site answers
+        run: |
+          for i in $(seq 1 10); do
+            code=$(curl -s -o /dev/null -w "%{http_code}" "https://tinylife.esklab.com/?deploy=$GITHUB_RUN_ID-$i" || true)
+            if [ "$code" = "200" ]; then echo "tinylife.esklab.com answers 200"; exit 0; fi
+            sleep 3
+          done
+          echo "::warning::https://tinylife.esklab.com did not answer 200 (last: $code). DNS or certificate not ready yet?"

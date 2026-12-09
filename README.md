@@ -2,7 +2,7 @@
 
 An open-source, browser-based artificial-life simulator where small organisms compete, reproduce and evolve in a 2D ecosystem.
 
-> Early development: the project scaffold is in place; the simulation is being built step by step.
+Live at **[tinylife.esklab.com](https://tinylife.esklab.com)**.
 
 # Main features and functionalities
 
@@ -26,6 +26,10 @@ src/
   main.tsx  App entry point
 docs/
   decisions.md   Log of design decisions and their rationale
+caddy/
+  Caddyfile.snippet   Web server config for tinylife.esklab.com
+.github/workflows/
+  deploy.yml     Check, build and deploy on every push to main
 ```
 
 Dependencies flow one way: `ui → render → sim` and `ui → worker → sim`. The engine knows nothing
@@ -44,6 +48,15 @@ npm run lint       # lint, including the engine's purity rules
 npm run build      # type-check and build static files into dist/
 npm run bench      # measure how simulation speed scales with world size
 ```
+
+## Deployment
+
+Every push to `main` runs [deploy.yml](.github/workflows/deploy.yml): lint, tests and build on
+GitHub Actions, then the built `dist/` is copied to the VPS and published in `/var/www/tinylife`,
+served by Caddy ([caddy/Caddyfile.snippet](caddy/Caddyfile.snippet)). A failing check stops the
+deploy. It can also be run by hand from the Actions tab.
+
+Repository secrets (or variables) it needs: `VPS_HOST`, `VPS_USERNAME`, `VPS_SSH_KEY`.
 
 ## License
 
