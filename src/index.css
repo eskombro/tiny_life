@@ -1433,6 +1433,14 @@ input[type='range']:focus-visible {
   text-align: center; /* title, text and the (inline) button, all centred */
 }
 
+/* The strip the critters swim in, above the title's rule: the card's full width, into its padding. */
+.start-critters {
+  display: block;
+  width: calc(100% + 64px);
+  height: 76px;
+  margin: 0 -32px;
+}
+
 .start-title {
   margin: 0;
   padding-top: 20px;
@@ -1469,6 +1477,11 @@ input[type='range']:focus-visible {
 .start-button:focus-visible {
   outline: 2px solid var(--line);
   outline-offset: 3px;
+}
+
+/* Focused on open, but no ring until the visitor uses Tab (StartDialog): keyboard users still see it. */
+.start-dialog:not(.tabbed) .start-button:focus-visible {
+  outline: none;
 }
 
 /*

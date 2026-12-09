@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { FoldTitle } from './FoldTitle.tsx'
+import { StartCritters } from './StartCritters.tsx'
 
 /** What the first world is made from: the start window's Advanced settings. */
 export interface StartOptions {
@@ -32,6 +33,9 @@ function parseWhole(text: string, min: number, max: number, fallback: number): n
 export function StartDialog(props: { initial: StartOptions; onStart: (options: StartOptions) => void; beside?: boolean }) {
   const { initial, onStart, beside = false } = props
   const [advanced, setAdvanced] = useState(false)
+  // The button has focus from the start (so Enter works), which would draw its focus ring before
+  // anyone touches the keyboard. The ring shows only once the visitor presses Tab (index.css).
+  const [tabbed, setTabbed] = useState(false)
   const [seedText, setSeedText] = useState(String(initial.seed))
   const [populationText, setPopulationText] = useState(String(initial.population))
 
@@ -44,7 +48,17 @@ export function StartDialog(props: { initial: StartOptions; onStart: (options: S
   return (
     // The layer covers the dish's area (not the side panel, `beside`), and centres the window in it.
     <div className={beside ? 'start-layer beside' : 'start-layer'}>
-      <section className="start-dialog" role="dialog" aria-modal="true" aria-labelledby="start-title" aria-describedby="start-text">
+      <section
+        className={tabbed ? 'start-dialog tabbed' : 'start-dialog'}
+        onKeyDown={(event) => {
+          if (event.key === 'Tab') setTabbed(true)
+        }}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="start-title"
+        aria-describedby="start-text"
+      >
+        <StartCritters />
         <h1 id="start-title" className="start-title">
           Tiny Life
         </h1>

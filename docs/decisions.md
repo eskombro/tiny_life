@@ -935,6 +935,14 @@ button. The simulation begins only when it's pressed.
 - **No speed controls behind the window:** there's nothing to run yet. On desktop the controls are
   hidden but keep their place (visibility), so the dish doesn't resize on Create life; on a phone the
   floating play/pause and menu buttons appear with the world.
+- **A shoal above the title.** Seven organisms swim across a strip at the top of the window, drawn by
+  the dish's own code (`drawSpecimen` in renderer.ts: one organism outside any world), so they are
+  the real creatures in their family colours, tails swaying. Each follows a slow wave at its own pace
+  and re-enters on the far side; positions are a function of time only. Decoration: `aria-hidden`,
+  and a single still frame under prefers-reduced-motion.
+- **No focus ring until Tab.** The button is focused on open (so Enter works), which would draw its
+  ring before anyone touched the keyboard. The ring is hidden until the visitor presses Tab in the
+  window, so keyboard users still see where focus is.
 
 ## D39 — Life starts from a handful of founders
 

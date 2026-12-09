@@ -406,3 +406,38 @@ function drawHud(ctx: CanvasRenderingContext2D, snap: Snapshot, viewport: Viewpo
   }
   ctx.fillText(event, x + DOT_WIDTH, y)
 }
+
+/** One organism to draw on its own, outside any world (the start window's critters). */
+export interface Specimen {
+  /** Sets the tail's sway phase: give each specimen a different one. */
+  id: number
+  x: number
+  y: number
+  /** Radians; 0 points right. */
+  heading: number
+  /** The hue gene (0–360): its family colour (organismColor.ts). */
+  hue: number
+  /** The speed trait (0.5–3): a longer tail that sways quicker. */
+  speed: number
+  /** Physical radius, in the units the context is drawn in (a world uses config.organismRadius). */
+  radius: number
+}
+
+/**
+ * Draw one organism exactly as the dish draws it (fully fed, grown up, family colours), at
+ * `time` ms for the tail's sway. The context's transform maps the specimen's units to the screen;
+ * `scale` is how many screen pixels one unit is (it decides whether the eye is big enough to draw).
+ */
+export function drawSpecimen(ctx: CanvasRenderingContext2D, specimen: Specimen, scale: number, time: number): void {
+  const row = new Float64Array(ORG.stride)
+  row[ORG.id] = specimen.id
+  row[ORG.x] = specimen.x
+  row[ORG.y] = specimen.y
+  row[ORG.heading] = specimen.heading
+  row[ORG.hue] = specimen.hue
+  row[ORG.speed] = specimen.speed
+  row[ORG.energy] = 1
+  row[ORG.reproductionThreshold] = 1 // fullness 1: no fading
+  // maturity 0: no childhood, so drawn at full size (growth.ts)
+  drawOrganism(ctx, row, 0, specimen.radius, 1, 0, scale, time, 'family')
+}
