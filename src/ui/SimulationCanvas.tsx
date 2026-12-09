@@ -1,19 +1,16 @@
 import { useEffect, useRef } from 'react'
 import { fitWorld, drawWorld } from '../render/renderer.ts'
 import { DEFAULT_CONFIG } from '../sim/config.ts'
-import { takeSnapshot } from '../sim/snapshot.ts'
-import { createWorld, step } from '../sim/world.ts'
-import { FixedStepClock } from '../worker/clock.ts'
-
-const TICKS_PER_SECOND = 60
-const MAX_TICKS_PER_FRAME = 10
+import type { Snapshot } from '../sim/snapshot.ts'
+import type { FromWorker, ToWorker } from '../worker/protocol.ts'
 
 /**
- * React's job here is only to create the <canvas> and to start/stop the animation loop.
- * Every frame is plain TypeScript: no React state, no re-renders (that would be 60+ renders a second
- * for nothing, since React has nothing to update in the DOM).
+ * React's job here is only to create the <canvas> and to start/stop the worker and the drawing loop.
+ * Every frame is plain TypeScript: no React state, no re-renders.
  *
- * For now the simulation runs right here, on the main thread. In step 4 it moves into a Web Worker.
+ * The simulation runs in a Web Worker (docs/decisions.md, D14). This thread only:
+ *   1. asks the worker for a snapshot (one request in flight at a time), and
+ *   2. draws the latest snapshot it has received, every frame.
  */
 export function SimulationCanvas() {
   const canvasRef = useRef<HTMLCanvasElement>(null)
@@ -23,9 +20,19 @@ export function SimulationCanvas() {
     const ctx = canvas?.getContext('2d')
     if (!canvas || !ctx) return
 
-    let seed = 1
-    let world = createWorld(DEFAULT_CONFIG, seed)
-    const clock = new FixedStepClock(TICKS_PER_SECOND, MAX_TICKS_PER_FRAME)
+    // Vite recognises `new Worker(new URL(...), { type: 'module' })` and bundles the worker file.
+    const worker = new Worker(new URL('../worker/simulation.worker.ts', import.meta.url), { type: 'module' })
+    const send = (msg: ToWorker) => worker.postMessage(msg)
+
+    let latest: Snapshot | null = null
+    let waitingForSnapshot = false
+    worker.onmessage = (event: MessageEvent<FromWorker>) => {
+      latest = event.data.snapshot
+      waitingForSnapshot = false
+    }
+    worker.onerror = (event) => console.error('Simulation worker error:', event.message)
+
+    send({ type: 'init', config: DEFAULT_CONFIG, seed: 1 })
 
     // Keep the canvas's real resolution equal to its on-page size × devicePixelRatio (sharp on Retina).
     const resize = () => {
@@ -38,28 +45,26 @@ export function SimulationCanvas() {
     resize()
 
     let frameId = 0
-    const frame = (now: number) => {
-      const ticks = clock.advance(now)
-      for (let i = 0; i < ticks; i++) step(world)
-
-      // If the population dies out, start a fresh world with the next seed.
-      if (world.organisms.length === 0) world = createWorld(DEFAULT_CONFIG, ++seed)
-
-      // The renderer only ever gets a snapshot. Here that's wasteful (we could pass the world), but it
-      // is exactly what the renderer will receive from the Worker in step 4.3.
-      const snap = takeSnapshot(world)
-      const viewport = fitWorld(canvas.clientWidth, canvas.clientHeight, snap.width, snap.height)
-      drawWorld(ctx, snap, viewport, window.devicePixelRatio)
-
+    const frame = () => {
+      if (!waitingForSnapshot) {
+        send({ type: 'requestSnapshot' })
+        waitingForSnapshot = true
+      }
+      // Draw every frame, even if no new snapshot has arrived: the canvas may have been resized.
+      if (latest) {
+        const viewport = fitWorld(canvas.clientWidth, canvas.clientHeight, latest.width, latest.height)
+        drawWorld(ctx, latest, viewport, window.devicePixelRatio)
+      }
       frameId = requestAnimationFrame(frame)
     }
     frameId = requestAnimationFrame(frame)
 
     // Cleanup: React calls this on unmount, and twice-mounts in dev (StrictMode) precisely to check
-    // that we stop everything we started. Without it, two loops would run on the same canvas.
+    // that we stop everything we started. terminate() kills the worker thread and its timer.
     return () => {
       cancelAnimationFrame(frameId)
       observer.disconnect()
+      worker.terminate()
     }
   }, [])
 

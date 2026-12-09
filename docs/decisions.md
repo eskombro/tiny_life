@@ -264,3 +264,8 @@ the threads talk only through `postMessage`, which copies data, or *transfers* A
 + The host is deterministic given its inputs: same ticks as stepping the world directly (tested).
 − What is drawn can be up to one snapshot behind the simulation (about one frame).
 − Every new feature that crosses the boundary needs a message type, on purpose: it is the API.
+
+**Implemented (step 4.3).** `simulation.worker.ts` wires the host to `postMessage` and a 5 ms timer;
+`SimulationCanvas` only sends messages and draws. The engine is bundled only into the worker
+(`dist/assets/simulation.worker-*.js`, ~7 KB). Check: blocking the main thread for 3 s froze the
+picture, but the tick counter jumped from 499 to 696 afterwards, so the simulation kept running.
