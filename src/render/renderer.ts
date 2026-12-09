@@ -10,6 +10,7 @@
  */
 
 import { FOOD, ORG, type Snapshot } from '../sim/snapshot.ts'
+import { climateOf, tint, toneColor, toneOf } from './climate.ts'
 
 const TAU = Math.PI * 2
 
@@ -46,14 +47,24 @@ export function fitWorld(cssWidth: number, cssHeight: number, worldWidth: number
   }
 }
 
+export interface DrawOptions {
+  /** The organism being inspected, highlighted if it is in this snapshot. */
+  selectedId?: number | null
+  /**
+   * The climate to paint the dish with (see climate.ts). Defaults to the snapshot's own; the canvas
+   * passes an eased value instead, so the dish fades between moods rather than flipping.
+   */
+  climate?: number
+}
+
 export function drawWorld(
   ctx: CanvasRenderingContext2D,
   snap: Snapshot,
   viewport: Viewport,
   dpr: number,
-  /** The organism being inspected, highlighted if it is in this snapshot. */
-  selectedId: number | null = null,
+  options: DrawOptions = {},
 ): void {
+  const { selectedId = null, climate = climateOf(snap.foodFactor) } = options
   const { width, height } = snap
 
   // 1. Clear the whole canvas, in raw device pixels.
@@ -65,7 +76,7 @@ export function drawWorld(
   const s = viewport.scale * dpr
   ctx.setTransform(s, 0, 0, s, viewport.offsetX * dpr, viewport.offsetY * dpr)
 
-  drawDish(ctx, width, height)
+  drawDish(ctx, width, height, climate)
   drawFood(ctx, snap)
   for (let n = 0; n < snap.organismCount; n++) drawOrganism(ctx, snap.organisms, n * ORG.stride, snap.organismRadius)
   if (selectedId !== null) drawSelection(ctx, snap, selectedId, viewport.scale)
@@ -75,14 +86,17 @@ export function drawWorld(
   drawHud(ctx, snap, viewport)
 }
 
-/** The "petri dish": the world's area, slightly lighter than the background. */
-function drawDish(ctx: CanvasRenderingContext2D, width: number, height: number): void {
+/**
+ * The "petri dish": the world's area, slightly lighter than the background, tinted by the climate:
+ * barely in the middle (organisms must stay the most visible thing), more along the rim.
+ */
+function drawDish(ctx: CanvasRenderingContext2D, width: number, height: number, climate: number): void {
   ctx.beginPath()
   ctx.roundRect(0, 0, width, height, 12)
-  ctx.fillStyle = COLORS.dish
+  ctx.fillStyle = tint(COLORS.dish, climate, 0.08)
   ctx.fill()
-  ctx.lineWidth = 2
-  ctx.strokeStyle = COLORS.dishEdge
+  ctx.lineWidth = 3
+  ctx.strokeStyle = tint(COLORS.dishEdge, climate, 0.55)
   ctx.stroke()
 }
 
@@ -190,11 +204,32 @@ function findRow(snap: Snapshot, id: number): number | null {
   return null
 }
 
+/**
+ * The line of text above the dish. The current event gets a dot in its climate's tone: text stays in
+ * the text colour (readable whatever the tone), the dot carries the meaning.
+ */
 function drawHud(ctx: CanvasRenderingContext2D, snap: Snapshot, viewport: Viewport): void {
   ctx.font = '12px system-ui, -apple-system, sans-serif'
   ctx.fillStyle = COLORS.hud
   ctx.textBaseline = 'bottom'
+  const y = viewport.offsetY - 6
+  let x = viewport.offsetX
   let text = `seed ${snap.seed}   ·   tick ${snap.tick}   ·   ${snap.organismCount} organisms   ·   ${snap.foodCount} food`
-  if (snap.eventLabel !== null) text += `   ·   ${snap.eventLabel} (food ×${snap.foodFactor})`
-  ctx.fillText(text, viewport.offsetX, viewport.offsetY - 6)
+  if (snap.eventLabel === null) {
+    ctx.fillText(text, x, y)
+    return
+  }
+  text += '   ·   '
+  ctx.fillText(text, x, y)
+  x += ctx.measureText(text).width
+  const tone = toneOf(climateOf(snap.foodFactor))
+  if (tone) {
+    ctx.beginPath()
+    ctx.arc(x + 4, y - 7, 4, 0, TAU)
+    ctx.fillStyle = toneColor(tone.tone)
+    ctx.fill()
+    ctx.fillStyle = COLORS.hud
+    x += 13
+  }
+  ctx.fillText(`${snap.eventLabel} (food ×${snap.foodFactor})`, x, y)
 }

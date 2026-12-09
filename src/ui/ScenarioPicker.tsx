@@ -1,3 +1,4 @@
+import { climateOf, toneColor, toneOf } from '../render/climate.ts'
 import { SCENARIOS, type Scenario } from '../sim/scenarios.ts'
 
 /** How many timeline events to list before summarising the rest. */
@@ -28,7 +29,10 @@ export function ScenarioPicker(props: { scenario: Scenario; onChoose: (id: strin
           {timeline.slice(0, MAX_EVENTS_SHOWN).map((event) => (
             <li key={event.tick}>
               <span className="timeline-tick">tick {event.tick}</span>
-              <span>{event.label}</span>
+              <span>
+                <ClimateDot foodFactor={event.foodFactor} />
+                {event.label}
+              </span>
               <span className="timeline-factor">food ×{event.foodFactor}</span>
             </li>
           ))}
@@ -37,4 +41,10 @@ export function ScenarioPicker(props: { scenario: Scenario; onChoose: (id: strin
       )}
     </section>
   )
+}
+
+/** A dot in the event's climate tone, as on the dish's HUD and the charts' bands. Empty for ×1. */
+function ClimateDot({ foodFactor }: { foodFactor: number }) {
+  const tone = toneOf(climateOf(foodFactor))
+  return <span className="climate-dot" style={tone ? { background: toneColor(tone.tone) } : undefined} />
 }

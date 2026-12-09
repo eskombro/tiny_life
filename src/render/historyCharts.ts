@@ -7,6 +7,7 @@ import { GENE_DEFS } from '../sim/genome.ts'
 import type { HistoryData } from '../sim/history.ts'
 import { STAT, TRACKED_TRAITS, type StatName, type TrackedTrait } from '../sim/stats.ts'
 import type { ChartBand, ChartData } from './chart.ts'
+import { climateOf } from './climate.ts'
 
 /**
  * Series colours, checked with a palette validator against the chart surface (#111821): both inside
@@ -33,15 +34,15 @@ export function rowTicks(history: HistoryData): Float64Array {
 }
 
 /**
- * Shaded periods from the timeline: each event lasts until the next one (or until `end`).
- * Less food than normal is "scarce", more is "plenty"; a return to normal (×1) isn't shaded.
+ * Shaded periods from the timeline: each event lasts until the next one (or until `end`), with the
+ * climate of its food factor (see climate.ts). A return to normal (×1) isn't shaded.
  */
 export function eventBands(history: HistoryData, end: number): ChartBand[] {
   const bands: ChartBand[] = []
   history.events.forEach((event, i) => {
     if (event.foodFactor === 1) return
     const to = history.events[i + 1]?.tick ?? end
-    bands.push({ from: event.tick, to, label: event.label, tone: event.foodFactor < 1 ? 'scarce' : 'plenty' })
+    bands.push({ from: event.tick, to, label: event.label, climate: climateOf(event.foodFactor) })
   })
   return bands
 }

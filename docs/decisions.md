@@ -485,3 +485,22 @@ famine doesn't push speed in one direction. What it does, consistently, is **nar
 population, because a handful of survivors found everyone who comes after. *Which* traits those
 survivors happened to have is largely chance: **genetic drift** rather than selection. Telling the
 two apart takes many seeds, which is what headless runs are for.
+
+## D21 — One climate colour language, from one number
+
+**Context.** Step 7.1. Famine and winter were only words in the HUD; the chart bands had their own
+colours. The same condition should look the same everywhere.
+
+**Decision.**
+- `render/climate.ts` is the single source. The **climate** is one number in [-1, 1], from the
+  food factor on a **log scale** (`log2(factor) / 2`, clamped): ×½ and ×2 are equally strong
+  (−0.5 / +0.5), ×¼ and ×4 are the extremes. Negative = **scarce, cool blue**; positive = **plenty,
+  warm amber**; the strength scales the effect, so a mild summer is subtler than a famine.
+- Used by: the dish (centre tinted 8% at full strength, so organisms remain the most visible thing;
+  rim 55%), the HUD (a dot in the tone before the event: text stays in the text colour), the chart
+  bands (opacity grows with strength), and the scenario's timeline list (a dot per event).
+- **The dish eases** between moods (exponential approach, ~0.4 s time constant, frame-rate
+  independent) instead of flipping on the event's tick. Presentation only: the easing runs on the
+  page, in real time, and never reaches the simulation, whose food factor changes at an exact tick.
+- `drawWorld` now takes an options object (`selectedId`, `climate`) rather than more positional
+  arguments.

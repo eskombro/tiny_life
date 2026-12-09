@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react'
+import { climateOf, easeClimate } from '../render/climate.ts'
 import { findOrganismAt, pickRadius, screenToWorld } from '../render/picking.ts'
 import { fitWorld, drawWorld } from '../render/renderer.ts'
 import type { SimulationClient } from './simulationClient.ts'
@@ -49,15 +50,23 @@ export function SimulationCanvas({ client }: { client: SimulationClient }) {
     canvas.addEventListener('pointerdown', onPointerDown)
     canvas.addEventListener('mousemove', onMove)
 
+    // The climate shown on the dish, eased towards the snapshot's (see climate.ts). Page-only state:
+    // it depends on real time, so it must never flow back into the simulation.
+    let climate: number | null = null
+    let lastFrame = 0
+
     let frameId = 0
-    const frame = () => {
+    const frame = (now: number) => {
       client.requestSnapshot()
       // Draw every frame, even if no new snapshot has arrived: the canvas may have been resized.
       const snap = client.latest
       if (snap) {
+        const target = climateOf(snap.foodFactor)
+        climate = climate === null ? target : easeClimate(climate, target, now - lastFrame)
         const viewport = fitWorld(canvas.clientWidth, canvas.clientHeight, snap.width, snap.height)
-        drawWorld(ctx, snap, viewport, window.devicePixelRatio, client.selection?.id ?? null)
+        drawWorld(ctx, snap, viewport, window.devicePixelRatio, { selectedId: client.selection?.id ?? null, climate })
       }
+      lastFrame = now
       frameId = requestAnimationFrame(frame)
     }
     frameId = requestAnimationFrame(frame)

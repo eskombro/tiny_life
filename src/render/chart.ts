@@ -17,6 +17,8 @@
  *     └────────────────────────────────────────┘
  */
 
+import { toneColor, toneOf } from './climate.ts'
+
 export interface ChartSeries {
   label: string
   color: string
@@ -29,12 +31,13 @@ export interface ChartSeries {
   format?: (v: number) => string
 }
 
-/** A shaded period, e.g. a famine. `tone` picks the colour: scarce = cool, plenty = warm. */
+/** A shaded period, e.g. a famine. Coloured by its climate (see climate.ts): cool if scarce, warm if plentiful. */
 export interface ChartBand {
   from: number
   to: number
   label: string
-  tone: 'scarce' | 'plenty'
+  /** In [-1, 1]; a stronger climate gets a stronger shade. */
+  climate: number
 }
 
 export interface ChartData {
@@ -70,8 +73,6 @@ export const CHART_COLORS = {
   text: '#7d8b96',
   crosshair: '#7d8b96',
   surface: '#111821', // the dish colour: rings around hover dots are cut out of it
-  scarce: 'rgba(90, 150, 240, 0.13)',
-  plenty: 'rgba(240, 180, 70, 0.11)',
 } as const
 
 const FONT = '11px system-ui, -apple-system, "Segoe UI", sans-serif'
@@ -192,8 +193,10 @@ export function drawChart(
   for (const band of data.bands) {
     const x0 = px(Math.max(0, band.from))
     const x1 = px(Math.min(xMax, band.to))
-    if (x1 <= x0) continue
-    ctx.fillStyle = CHART_COLORS[band.tone]
+    const tone = toneOf(band.climate)
+    if (x1 <= x0 || !tone) continue
+    // From a faint shade for a mild climate (summer, ×2) to a clear one for a harsh one (famine).
+    ctx.fillStyle = toneColor(tone.tone, 0.06 + 0.1 * tone.strength)
     ctx.fillRect(x0, area.top - 12, x1 - x0, area.height + 12)
     if (ctx.measureText(band.label).width + 8 <= x1 - x0) {
       ctx.fillStyle = CHART_COLORS.text

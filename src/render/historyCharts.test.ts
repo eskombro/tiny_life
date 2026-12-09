@@ -5,6 +5,7 @@ import { findScenario } from '../sim/scenarios.ts'
 import { createWorld, step } from '../sim/world.ts'
 import { GENE_DEFS } from '../sim/genome.ts'
 import { STAT } from '../sim/stats.ts'
+import { climateOf } from './climate.ts'
 import { column, eventBands, populationChart, rowTicks, traitCharts } from './historyCharts.ts'
 
 function historyOf(config = DEFAULT_CONFIG, ticks = 100) {
@@ -32,7 +33,7 @@ describe('history → chart data', () => {
     expect(chart.x.length).toBe(11)
   })
 
-  it('turns timeline events into bands: scarce below ×1, plenty above, none at ×1', () => {
+  it('turns timeline events into bands with their climate, none at ×1', () => {
     const h = { ...historyOf(), events: [
       { tick: 100, label: 'Summer', foodFactor: 2 },
       { tick: 300, label: 'Winter', foodFactor: 0.3 },
@@ -40,9 +41,9 @@ describe('history → chart data', () => {
       { tick: 700, label: 'Drought', foodFactor: 0.5 },
     ] }
     expect(eventBands(h, 900)).toEqual([
-      { from: 100, to: 300, label: 'Summer', tone: 'plenty' },
-      { from: 300, to: 500, label: 'Winter', tone: 'scarce' },
-      { from: 700, to: 900, label: 'Drought', tone: 'scarce' }, // still going: ends at the last row
+      { from: 100, to: 300, label: 'Summer', climate: 0.5 },
+      { from: 300, to: 500, label: 'Winter', climate: climateOf(0.3) },
+      { from: 700, to: 900, label: 'Drought', climate: -0.5 }, // still going: ends at the last row
     ])
   })
 
