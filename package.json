@@ -10,7 +10,8 @@
     "preview": "vite preview",
     "test": "vitest",
     "typecheck": "tsc -b",
-    "bench": "node bench/step-bench.ts"
+    "bench": "node bench/step-bench.ts",
+    "og-image": "node og-image/generate.ts"
   },
   "dependencies": {
     "@fontsource-variable/inter-tight": "^5.3.1",

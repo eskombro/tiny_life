@@ -28,6 +28,9 @@ src/
   main.tsx  App entry point
 docs/
   decisions.md   Log of design decisions and their rationale
+og-image/
+  card.html, card.ts   The link-preview card, drawn with the app's renderer
+  generate.ts          Photographs it into public/og-image.jpg (npm run og-image)
 caddy/
   Caddyfile.snippet   Web server config for tinylife.esklab.com
 .github/workflows/
@@ -49,6 +52,7 @@ npm run typecheck  # type-check (the dev server does not)
 npm run lint       # lint, including the engine's purity rules
 npm run build      # type-check and build static files into dist/
 npm run bench      # measure how simulation speed scales with world size
+npm run og-image   # redraw the link-preview image (public/og-image.jpg); needs Chrome
 ```
 
 ## Deployment

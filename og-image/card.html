@@ -1,0 +1,85 @@
+<!doctype html>
+<!--
+  The link-preview card (public/og-image.jpg), as a page: edit the layout here, then run
+  `npm run og-image` to photograph it. Only served by the dev server, never part of the site.
+-->
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Tiny Life: share card</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+      }
+
+      /* 1200 × 630: the size every link preview expects. */
+      .card {
+        display: grid;
+        grid-template-columns: 470px 1fr;
+        width: 1200px;
+        height: 630px;
+        overflow: hidden;
+        font-family: 'Inter Tight Variable', sans-serif;
+        color: #111111;
+        background: #d2d2c9; /* the stage, around the dish */
+      }
+
+      .text {
+        display: flex;
+        flex-direction: column;
+        padding: 64px 48px 56px 64px;
+        background: #f4f4f0;
+        border-right: 1px solid rgb(17 17 17 / 0.14);
+      }
+
+      .rule {
+        width: 56px;
+        height: 6px;
+        margin-bottom: 30px;
+        background: #e3241b;
+      }
+
+      h1 {
+        margin: 0;
+        font-size: 96px;
+        font-weight: 800;
+        line-height: 0.95;
+        letter-spacing: -0.045em;
+      }
+
+      p {
+        margin: 30px 0 0;
+        font-size: 27px;
+        font-weight: 500;
+        line-height: 1.28;
+        letter-spacing: -0.01em;
+      }
+
+      .url {
+        margin-top: auto;
+        font-size: 20px;
+        font-weight: 600;
+        color: #6b6b6b;
+      }
+
+      canvas {
+        display: block;
+        width: 730px;
+        height: 630px;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="card">
+      <div class="text">
+        <div class="rule"></div>
+        <h1>Tiny<br />Life</h1>
+        <p>Watch tiny organisms feed, split and evolve, right in your browser.</p>
+        <div class="url">tinylife.esklab.com</div>
+      </div>
+      <canvas id="dish" width="730" height="630"></canvas>
+    </div>
+    <script type="module" src="./card.ts"></script>
+  </body>
+</html>
