@@ -55,6 +55,8 @@ export interface DrawOptions {
    * passes an eased value instead, so the dish fades between moods rather than flipping.
    */
   climate?: number
+  /** Real time in ms, for little animations (blinks, breathing, tails). Default 0: all at rest. */
+  time?: number
 }
 
 export function drawWorld(
@@ -64,7 +66,7 @@ export function drawWorld(
   dpr: number,
   options: DrawOptions = {},
 ): void {
-  const { selectedId = null, climate = climateOf(snap.foodFactor) } = options
+  const { selectedId = null, climate = climateOf(snap.foodFactor), time = 0 } = options
   const { width, height } = snap
 
   // 1. Clear the whole canvas, in raw device pixels.
@@ -77,13 +79,30 @@ export function drawWorld(
   ctx.setTransform(s, 0, 0, s, viewport.offsetX * dpr, viewport.offsetY * dpr)
 
   drawDish(ctx, width, height, climate)
+
+  // Everything in the dish is clipped to it: a tail or a vision circle reaching past the edge is cut
+  // there. The rim is drawn last, on top, so things slide under the dish's edge rather than vanish
+  // at an invisible line.
+  ctx.save()
+  dishPath(ctx, width, height)
+  ctx.clip()
   drawFood(ctx, snap)
-  for (let n = 0; n < snap.organismCount; n++) drawOrganism(ctx, snap.organisms, n * ORG.stride, snap.organismRadius)
+  for (let n = 0; n < snap.organismCount; n++) {
+    drawOrganism(ctx, snap.organisms, n * ORG.stride, snap.organismRadius, viewport.scale, time)
+  }
   if (selectedId !== null) drawSelection(ctx, snap, selectedId, viewport.scale)
+  ctx.restore()
+  drawRim(ctx, width, height, climate)
 
   // 3. Back to screen space (CSS pixels) for text, so it stays the same size whatever the zoom.
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
   drawHud(ctx, snap, viewport)
+}
+
+/** The dish's outline: the world's area, with rounded corners. Used to fill, clip and stroke. */
+function dishPath(ctx: CanvasRenderingContext2D, width: number, height: number): void {
+  ctx.beginPath()
+  ctx.roundRect(0, 0, width, height, 12)
 }
 
 /**
@@ -91,10 +110,14 @@ export function drawWorld(
  * barely in the middle (organisms must stay the most visible thing), more along the rim.
  */
 function drawDish(ctx: CanvasRenderingContext2D, width: number, height: number, climate: number): void {
-  ctx.beginPath()
-  ctx.roundRect(0, 0, width, height, 12)
+  dishPath(ctx, width, height)
   ctx.fillStyle = tint(COLORS.dish, climate, 0.08)
   ctx.fill()
+}
+
+/** The dish's rim, drawn over its contents. */
+function drawRim(ctx: CanvasRenderingContext2D, width: number, height: number, climate: number): void {
+  dishPath(ctx, width, height)
   ctx.lineWidth = 3
   ctx.strokeStyle = tint(COLORS.dishEdge, climate, 0.55)
   ctx.stroke()
@@ -123,52 +146,131 @@ function drawFood(ctx: CanvasRenderingContext2D, snap: Snapshot): void {
 }
 
 /**
- * An organism: a body tinted by its hue gene, a tail whose length shows its speed trait,
- * and a nucleus facing where it is heading. It fades as it starves.
+ * Organisms are drawn bigger than their physical radius (which still decides eating, and everything
+ * else in the simulation): at the physical size an organism is ~3 screen pixels across its radius,
+ * too small to have a face. A pellet now disappears inside the body, which reads naturally.
  */
-function drawOrganism(ctx: CanvasRenderingContext2D, orgs: Float64Array, row: number, radius: number): void {
+const BODY_SCALE = 1.35
+
+/** Below this radius on screen (CSS px), faces and cheeks are skipped: they would only be noise. */
+const MIN_FACE_RADIUS_PX = 3
+
+/** A per-organism number in [0, 1), from its id: gives each one its own blink and wiggle rhythm. */
+function phaseOf(id: number): number {
+  return (id * 0.6180339887) % 1 // the golden ratio spreads consecutive ids evenly
+}
+
+/**
+ * An organism, seen from above, facing its heading:
+ *
+ *            ∿∿∿∿(  ● ●  )        a wavy tail (longer and quicker for faster organisms),
+ *                                 a soft glossy body tinted by its hue gene, and two eyes.
+ *
+ * Its face shows how it is doing, so the dish can be read at a glance:
+ *   - fed enough to divide soon: rosy cheeks;
+ *   - starving: sleepy, half-closed eyes, and the whole body fades.
+ * Animation (blinks, breathing, the tail's beat) depends on `time`, real milliseconds: presentation
+ * only, like the climate's easing. With time 0 everything is drawn at rest.
+ */
+function drawOrganism(
+  ctx: CanvasRenderingContext2D,
+  orgs: Float64Array,
+  row: number,
+  radius: number,
+  scale: number,
+  time: number,
+): void {
   const x = orgs[row + ORG.x]
   const y = orgs[row + ORG.y]
-  const heading = orgs[row + ORG.heading]
   const hue = orgs[row + ORG.hue]
   const speed = orgs[row + ORG.speed]
-  const r = radius
-  const dx = Math.cos(heading)
-  const dy = Math.sin(heading)
+  const r = radius * BODY_SCALE
+  const t = time / 1000
+  const phase = phaseOf(orgs[row + ORG.id])
+  const detailed = r * scale >= MIN_FACE_RADIUS_PX
 
-  // "Fullness": energy relative to what it needs to reproduce. Starving organisms fade out.
+  // "Fullness": energy relative to what it needs to reproduce.
   const fullness = Math.min(1, Math.max(0, orgs[row + ORG.energy] / orgs[row + ORG.reproductionThreshold]))
-  ctx.globalAlpha = 0.25 + 0.75 * fullness
+  ctx.globalAlpha = 0.35 + 0.65 * fullness
 
-  // Tail: longer for faster organisms (speed trait 0.5–3 -> 0.6r–2.4r).
-  const tail = r * (0.6 + 0.6 * speed)
+  // Local coordinates: origin at the centre, +x pointing where it is heading.
+  ctx.save()
+  ctx.translate(x, y)
+  ctx.rotate(orgs[row + ORG.heading])
+
+  // Tail: a wave travelling down a flagellum. Speed trait 0.5–3 → length 0.8r–2.3r, faster beat.
+  const length = r * (0.5 + 0.6 * speed)
+  const beat = t * (4 + 3 * speed) + phase * TAU
   ctx.beginPath()
-  ctx.moveTo(x - dx * r * 0.6, y - dy * r * 0.6)
-  ctx.lineTo(x - dx * (r + tail), y - dy * (r + tail))
-  ctx.lineWidth = 1.6
+  for (let i = 0; i <= 8; i++) {
+    const u = i / 8
+    const px = -r * 0.8 - u * length
+    const py = Math.sin(u * TAU - beat) * r * 0.28 * u // still at the body, swinging at the tip
+    if (i === 0) ctx.moveTo(px, py)
+    else ctx.lineTo(px, py)
+  }
+  ctx.lineWidth = r * 0.22
   ctx.lineCap = 'round'
-  ctx.strokeStyle = `hsl(${hue} 70% 60% / 0.7)`
+  ctx.lineJoin = 'round'
+  ctx.strokeStyle = `hsl(${hue} 65% 62% / 0.75)`
   ctx.stroke()
 
-  // Membrane halo.
+  // Body: a soft, slightly wide blob that gently breathes (squashes one way, stretches the other).
+  const breath = 1 + 0.05 * Math.sin(t * 2.2 + phase * TAU)
   ctx.beginPath()
-  ctx.arc(x, y, r * 1.45, 0, TAU)
-  ctx.fillStyle = `hsl(${hue} 70% 55% / 0.18)`
+  ctx.ellipse(0, 0, r * 1.05 * breath, (r * 0.97) / breath, 0, 0, TAU)
+  // Lit from the top-left of its own frame: a lighter spot towards the front gives it volume.
+  const shine = ctx.createRadialGradient(r * 0.25, -r * 0.35, r * 0.1, 0, 0, r * 1.1)
+  shine.addColorStop(0, `hsl(${hue} 90% 82%)`)
+  shine.addColorStop(1, `hsl(${hue} 65% 52%)`)
+  ctx.fillStyle = shine
   ctx.fill()
+  ctx.lineWidth = r * 0.1
+  ctx.strokeStyle = `hsl(${hue} 55% 35% / 0.6)`
+  ctx.stroke()
 
-  // Body.
-  ctx.beginPath()
-  ctx.arc(x, y, r, 0, TAU)
-  ctx.fillStyle = `hsl(${hue} 75% 62%)`
-  ctx.fill()
-
-  // Nucleus, pushed towards the heading so you can see where it is going.
-  ctx.beginPath()
-  ctx.arc(x + dx * r * 0.4, y + dy * r * 0.4, r * 0.35, 0, TAU)
-  ctx.fillStyle = COLORS.nucleus
-  ctx.fill()
-
+  if (detailed) drawFace(ctx, r, fullness, t, phase)
+  ctx.restore()
   ctx.globalAlpha = 1
+}
+
+/** Eyes (and cheeks), in the organism's local frame: +x forward, eyes side by side across it. */
+function drawFace(ctx: CanvasRenderingContext2D, r: number, fullness: number, t: number, phase: number): void {
+  // Cheeks: fade in as it gets close to dividing.
+  const blush = Math.max(0, (fullness - 0.7) / 0.3)
+  if (blush > 0) {
+    ctx.fillStyle = `hsl(350 90% 72% / ${0.55 * blush})`
+    for (const side of [-1, 1]) {
+      ctx.beginPath()
+      ctx.ellipse(r * 0.12, side * r * 0.62, r * 0.17, r * 0.12, 0, 0, TAU)
+      ctx.fill()
+    }
+  }
+
+  // Eyes: open, closing for a blink (~0.15 s, every 3–5 s, each organism on its own rhythm),
+  // or half-closed when starving.
+  const period = 3 + 2 * phase
+  const blinking = (t + phase * period) % period < 0.15
+  const open = blinking ? 0.12 : fullness < 0.2 ? 0.45 : 1
+  for (const side of [-1, 1]) {
+    const ex = r * 0.42
+    const ey = side * r * 0.32
+    ctx.beginPath()
+    ctx.ellipse(ex, ey, r * 0.24 * open, r * 0.26, 0, 0, TAU) // across the heading, so "closing" is along x
+    ctx.fillStyle = '#ffffff'
+    ctx.fill()
+    if (open > 0.3) {
+      // Pupil, looking ahead, with a tiny highlight: the classic trick that makes eyes look alive.
+      ctx.beginPath()
+      ctx.arc(ex + r * 0.07, ey, r * 0.14 * Math.min(1, open * 1.4), 0, TAU)
+      ctx.fillStyle = COLORS.nucleus
+      ctx.fill()
+      ctx.beginPath()
+      ctx.arc(ex + r * 0.12, ey - r * 0.06, r * 0.045, 0, TAU)
+      ctx.fillStyle = '#ffffff'
+      ctx.fill()
+    }
+  }
 }
 
 /**
@@ -204,25 +306,51 @@ function findRow(snap: Snapshot, id: number): number | null {
   return null
 }
 
+const count = new Intl.NumberFormat('en')
+
+/** The HUD's parts, most important first; parts are dropped from the end until the line fits. */
+function hudParts(snap: Snapshot): string[] {
+  return [
+    `tick ${count.format(snap.tick)}`,
+    `${count.format(snap.organismCount)} organisms`,
+    `${count.format(snap.foodCount)} food`,
+    `seed ${snap.seed}`,
+  ]
+}
+
+const SEPARATOR = '   ·   '
+
 /**
- * The line of text above the dish. The current event gets a dot in its climate's tone: text stays in
- * the text colour (readable whatever the tone), the dot carries the meaning.
+ * The line of text above the dish. The current event comes last, with a dot in its climate's tone:
+ * text stays in the text colour (readable whatever the tone), the dot carries the meaning. On a narrow
+ * dish (a phone), the least important parts are dropped until the line fits: the seed first, then
+ * food. The event always stays: it's what changes.
  */
 function drawHud(ctx: CanvasRenderingContext2D, snap: Snapshot, viewport: Viewport): void {
   ctx.font = '12px system-ui, -apple-system, sans-serif'
-  ctx.fillStyle = COLORS.hud
   ctx.textBaseline = 'bottom'
   const y = viewport.offsetY - 6
+  const available = snap.width * viewport.scale
+  const tone = snap.eventLabel === null ? null : toneOf(climateOf(snap.foodFactor))
+  const event = snap.eventLabel === null ? '' : `${snap.eventLabel} (food ×${snap.foodFactor})`
+  const eventWidth = event ? ctx.measureText(SEPARATOR + event).width + (tone ? 13 : 0) : 0
+
+  const parts = hudParts(snap)
+  let text = parts.join(SEPARATOR)
+  while (parts.length > 1 && ctx.measureText(text).width + eventWidth > available) {
+    parts.pop()
+    text = parts.join(SEPARATOR)
+  }
+
   let x = viewport.offsetX
-  let text = `seed ${snap.seed}   ·   tick ${snap.tick}   ·   ${snap.organismCount} organisms   ·   ${snap.foodCount} food`
-  if (snap.eventLabel === null) {
+  ctx.fillStyle = COLORS.hud
+  if (!event) {
     ctx.fillText(text, x, y)
     return
   }
-  text += '   ·   '
+  text += SEPARATOR
   ctx.fillText(text, x, y)
   x += ctx.measureText(text).width
-  const tone = toneOf(climateOf(snap.foodFactor))
   if (tone) {
     ctx.beginPath()
     ctx.arc(x + 4, y - 7, 4, 0, TAU)
@@ -231,5 +359,5 @@ function drawHud(ctx: CanvasRenderingContext2D, snap: Snapshot, viewport: Viewpo
     ctx.fillStyle = COLORS.hud
     x += 13
   }
-  ctx.fillText(`${snap.eventLabel} (food ×${snap.foodFactor})`, x, y)
+  ctx.fillText(event, x, y)
 }

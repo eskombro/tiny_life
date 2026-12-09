@@ -655,3 +655,191 @@ input[type='range']:focus-visible {
   border-radius: 50%;
   vertical-align: 1px;
 }
+
+/*
+ * Narrow screens (phones): the dish fills the screen; two round buttons float over it; a sheet
+ * rising from the bottom holds every other control (App, MobileMenu, D24).
+ *   ┌─────────────────┐        ┌─────────────────┐
+ *   │          (▶)(☰) │        │ hud  (▶)(✕)     │
+ *   │                 │        │  dish, smaller  │
+ *   │      dish       │  menu  ├─────────────────┤
+ *   │                 │  ───▶  │ controls        │
+ *   │                 │        │ Charts|Scen|Env │
+ *   │   [inspector]   │        │ …               │
+ *   └─────────────────┘        └─────────────────┘
+ * A column: the canvas takes whatever height the sheet leaves, so with the menu open the dish shrinks
+ * to stay fully visible, and you can watch what a slider does. (The canvas redraws at any size.)
+ * env(safe-area-inset-*): room for a phone's notch and home bar (needs viewport-fit=cover).
+ */
+.app-narrow {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 100dvh; /* dvh: the visible height, which changes as a phone's address bar hides */
+  overflow: hidden;
+  touch-action: manipulation; /* no double-tap zoom: taps select organisms */
+}
+
+.app-narrow .sim-canvas {
+  flex: 1;
+  min-height: 0; /* a flex child may otherwise refuse to shrink below its content */
+}
+
+/* Portrait: height to spare, so a band at the top is kept for the floating buttons, and they never
+   cover the dish or its HUD line. (Landscape: the dish leaves room at the sides instead.) */
+@media (orientation: portrait) {
+  .app-narrow .sim-canvas {
+    margin-top: calc(env(safe-area-inset-top) + 48px);
+  }
+}
+
+.fab-bar {
+  position: absolute;
+  top: calc(env(safe-area-inset-top) + 10px);
+  right: calc(env(safe-area-inset-right) + 10px);
+  z-index: 3;
+  display: flex;
+  gap: 8px;
+}
+
+.fab {
+  display: grid;
+  place-items: center;
+  width: 44px; /* the minimum comfortable touch target */
+  height: 44px;
+  padding: 0;
+  color: var(--fg);
+  border: 1px solid #263443;
+  border-radius: 50%;
+  background: rgb(17 24 33 / 0.85);
+  backdrop-filter: blur(6px);
+  cursor: pointer;
+}
+
+.fab:active {
+  background: #213040;
+}
+
+.sheet {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  max-height: 62dvh; /* the rest of the height is the dish's */
+  padding-bottom: env(safe-area-inset-bottom);
+  border-top: 1px solid #263443;
+  border-radius: 16px 16px 0 0;
+  background: #0e141b;
+  box-shadow: 0 -8px 24px rgb(0 0 0 / 0.4);
+  animation: sheet-up 0.18s ease-out;
+}
+
+@keyframes sheet-up {
+  from {
+    transform: translateY(30%);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sheet {
+    animation: none;
+  }
+}
+
+.sheet-top {
+  padding: 12px 12px 4px;
+}
+
+/* The run controls, full width inside the sheet rather than a floating bar. */
+.sheet .controls {
+  width: 100%;
+  margin: 0;
+  justify-content: space-between;
+  border: none;
+  background: none;
+  backdrop-filter: none;
+  padding: 0;
+}
+
+.sheet .speed {
+  flex: 1;
+  padding: 0;
+}
+
+.sheet .speed-track {
+  flex: 1;
+  width: auto;
+  min-width: 0;
+}
+
+.sheet-tabs {
+  display: flex;
+  border-bottom: 1px solid #1e2a36;
+  padding: 0 8px;
+}
+
+.sheet-tabs button {
+  flex: 1;
+  font: inherit;
+  font-size: 13px;
+  color: var(--muted);
+  background: none;
+  border: none;
+  border-bottom: 2px solid transparent;
+  padding: 10px 4px;
+}
+
+.sheet-tabs button.active {
+  color: var(--fg);
+  border-bottom-color: var(--accent);
+}
+
+.sheet-body {
+  overflow-y: auto;
+  overscroll-behavior: contain; /* scrolling the sheet never scrolls (or reloads) the page */
+  padding: 12px;
+}
+
+/* Panels reuse their desktop styles, minus the desktop placement. */
+.sheet .panel {
+  border: none;
+  background: none;
+  padding: 0;
+  overflow: visible;
+}
+
+.sheet .stats {
+  padding: 0;
+}
+
+.sheet .stats-tabs {
+  flex-wrap: wrap;
+}
+
+.sheet .stats-note {
+  flex-basis: 100%;
+  margin: 4px 0 0;
+}
+
+/* Trait charts two by two: four across would be too narrow to read. */
+.sheet .stats-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+/* The inspector becomes a card along the bottom, under the floating buttons and the sheet. */
+.app-narrow .inspector {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: calc(env(safe-area-inset-bottom) + 8px);
+  z-index: 1;
+  width: auto;
+  max-height: 45dvh;
+  margin: 0;
+}
+
+/* Charts: a horizontal drag reads values (like hovering); a vertical one still scrolls. */
+.time-chart-canvas {
+  touch-action: pan-y;
+}

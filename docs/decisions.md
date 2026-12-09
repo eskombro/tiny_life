@@ -532,3 +532,50 @@ ticks per frame. Motion stuttered.
 
 **Cost.** What you see is always ~25–40 ms behind the simulation. Invisible in practice; and nothing
 in the simulation changes: like the climate's easing, it's presentation only.
+
+## D23 — The dish clips its contents; organisms get faces that show their state
+
+**Context.** Step 7.3, from use: tails and vision circles were drawn past the dish's edge; and
+organisms (a disc, a tail, a dark nucleus) were functional but not endearing.
+
+**Decision.**
+- **Clipping.** The dish's rounded outline is one path (`dishPath`) used three times: fill, then
+  `clip()` for food, organisms and the selection, then the rim stroked last, on top. Things slide
+  under the rim instead of stopping at an invisible line.
+- **Drawn bigger than physical** (×1.35). At the physical radius an organism is ~3 screen pixels:
+  too small for a face. The simulation still uses the physical radius for eating and everything
+  else; visually, a pellet now disappears inside the body.
+- **A face that carries information**, not decoration: eyes look where it's heading (replacing the
+  nucleus), **sleepy half-closed eyes** when starving (energy < 20% of its threshold), **rosy cheeks**
+  when it's close to dividing (> 70%). The body still fades as it starves.
+- **Small life signs**, in real time, each organism on its own rhythm (a phase from its id, spread by
+  the golden ratio): blinks every 3–5 s, a gentle breathing squash, a tail whose wave beats faster
+  and is longer on faster organisms. Presentation only, like the climate's easing (`time` option).
+- **Level of detail**: below 3 px of radius on screen, no face: it would only be noise.
+
+**Known limit.** Cheeks barely show on pink organisms (pink on pink).
+
+## D24 — Phones: a full-screen dish, everything else in a menu
+
+**Context.** Step 8.1. On a phone (~390 px wide) the two-column layout doesn't fit, Space doesn't
+exist, and the dish deserves the whole screen. No zoom, by choice.
+
+**Decision.**
+- **Same components, two layouts**, switched in `App` by `useMediaQuery('(max-width: 800px)')`
+  (built on React's `useSyncExternalStore`, the hook for reading state that lives outside React).
+- **Narrow:** the dish fills the screen. Two round 44 px buttons float over it: play/pause and
+  the menu. The menu is a bottom sheet: run controls on top, then tabs (Charts | Scenario |
+  Environment), one section at a time. Escape or ✕ closes it.
+- **The dish shrinks above the open sheet** rather than hiding behind it (the layout is a flex column
+  and the canvas takes what's left), so you can watch what a slider does. In portrait a band at the
+  top is reserved for the floating buttons; the HUD drops its least important parts (seed, then
+  food) until its line fits.
+- **State moved up** into `useSimControls`, owned by `App`: speed, pause, step, reset, keyboard
+  shortcuts. Both the floating play button and the slider in the menu show it, and the menu can
+  unmount (it renders only while open, so closed it costs nothing) without losing anything.
+- **Touch:** organisms are picked within 28 px of a finger (20 px for a mouse); charts are read by
+  dragging along them while vertical swipes still scroll (`touch-action: pan-y`); no double-tap zoom;
+  safe-area insets keep buttons clear of notches and home bars (`viewport-fit=cover`).
+
+**Known limit.** The world is landscape (1000 × 700); in portrait the dish fills only ~40% of the
+screen's height.

@@ -48,7 +48,10 @@ export function findOrganismAt(snap: Snapshot, x: number, y: number, maxDistance
  */
 export const PICK_REACH_PX = 20
 
-/** PICK_REACH_PX in world units (and never less than a little more than the body itself). */
-export function pickRadius(snap: Snapshot, viewport: Viewport): number {
-  return Math.max(snap.organismRadius * 2, PICK_REACH_PX / viewport.scale)
+/** The same for a finger: bigger and blunter than a mouse pointer, and it hides what it touches. */
+export const PICK_REACH_TOUCH_PX = 28
+
+/** A reach in screen pixels, in world units (and never less than a little more than the body itself). */
+export function pickRadius(snap: Snapshot, viewport: Viewport, reachPx = PICK_REACH_PX): number {
+  return Math.max(snap.organismRadius * 2, reachPx / viewport.scale)
 }

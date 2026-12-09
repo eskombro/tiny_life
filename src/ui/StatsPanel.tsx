@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { populationChart, traitCharts } from '../render/historyCharts.ts'
 import type { HistoryData } from '../sim/history.ts'
 import type { SimulationClient } from './simulationClient.ts'
+import { keepFocus } from './keepFocus.ts'
 import { TimeChart } from './TimeChart.tsx'
 
 /** How often the charts ask the worker for the history. A chart needs far fewer updates than the dish. */
@@ -45,7 +46,7 @@ export function StatsPanel({ client }: { client: SimulationClient }) {
             role="tab"
             aria-selected={view === v.id}
             className={view === v.id ? 'active' : undefined}
-            onMouseDown={(e) => e.preventDefault()} // keep Space for pause (see Controls)
+            onMouseDown={keepFocus}
             onClick={() => setView(v.id)}
           >
             {v.label}

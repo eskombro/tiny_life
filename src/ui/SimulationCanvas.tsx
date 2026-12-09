@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { climateOf, easeClimate } from '../render/climate.ts'
-import { findOrganismAt, pickRadius, screenToWorld } from '../render/picking.ts'
+import { findOrganismAt, PICK_REACH_PX, PICK_REACH_TOUCH_PX, pickRadius, screenToWorld } from '../render/picking.ts'
 import { Playback } from '../render/interpolation.ts'
 import { fitWorld, drawWorld } from '../render/renderer.ts'
 import type { Snapshot } from '../sim/snapshot.ts'
@@ -41,12 +41,13 @@ export function SimulationCanvas({ client }: { client: SimulationClient }) {
     let shown: Snapshot | null = null
 
     /** The id of the organism under the mouse, found in what is on screen (where the user aims). */
-    const organismAt = (event: MouseEvent): number | null => {
+    const organismAt = (event: MouseEvent | PointerEvent): number | null => {
       const snap = shown
       if (!snap) return null
       const viewport = fitWorld(canvas.clientWidth, canvas.clientHeight, snap.width, snap.height)
       const p = screenToWorld(viewport, event.offsetX, event.offsetY)
-      return findOrganismAt(snap, p.x, p.y, pickRadius(snap, viewport))
+      const touch = 'pointerType' in event && event.pointerType === 'touch'
+      return findOrganismAt(snap, p.x, p.y, pickRadius(snap, viewport, touch ? PICK_REACH_TOUCH_PX : PICK_REACH_PX))
     }
     // Select on pointerdown, not click: click fires on release, ~100 ms later, by which time a moving
     // organism has drifted away from where the user aimed.
@@ -79,7 +80,7 @@ export function SimulationCanvas({ client }: { client: SimulationClient }) {
         const target = climateOf(snap.foodFactor)
         climate = climate === null ? target : easeClimate(climate, target, now - lastFrame)
         const viewport = fitWorld(canvas.clientWidth, canvas.clientHeight, snap.width, snap.height)
-        drawWorld(ctx, snap, viewport, window.devicePixelRatio, { selectedId: client.selection?.id ?? null, climate })
+        drawWorld(ctx, snap, viewport, window.devicePixelRatio, { selectedId: client.selection?.id ?? null, climate, time: now })
       }
       lastFrame = now
       frameId = requestAnimationFrame(frame)
