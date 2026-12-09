@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { fitWorld, drawWorld } from '../render/renderer.ts'
 import { DEFAULT_CONFIG } from '../sim/config.ts'
+import { takeSnapshot } from '../sim/snapshot.ts'
 import { createWorld, step } from '../sim/world.ts'
 import { FixedStepClock } from './clock.ts'
 
@@ -41,11 +42,14 @@ export function SimulationCanvas() {
       const ticks = clock.advance(now)
       for (let i = 0; i < ticks; i++) step(world)
 
-      // Nobody eats yet, so everyone eventually starves: start a fresh world with the next seed.
+      // If the population dies out, start a fresh world with the next seed.
       if (world.organisms.length === 0) world = createWorld(DEFAULT_CONFIG, ++seed)
 
-      const viewport = fitWorld(canvas.clientWidth, canvas.clientHeight, world.config.width, world.config.height)
-      drawWorld(ctx, world, viewport, window.devicePixelRatio)
+      // The renderer only ever gets a snapshot. Here that's wasteful (we could pass the world), but it
+      // is exactly what the renderer will receive from the Worker in step 4.3.
+      const snap = takeSnapshot(world)
+      const viewport = fitWorld(canvas.clientWidth, canvas.clientHeight, snap.width, snap.height)
+      drawWorld(ctx, snap, viewport, window.devicePixelRatio)
 
       frameId = requestAnimationFrame(frame)
     }

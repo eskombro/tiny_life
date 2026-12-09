@@ -53,7 +53,7 @@ reproducible and experiments cannot be compared.
 + Tests can assert exact outcomes.
 − Discipline required: e.g. iterating a `Set` built in a non-deterministic order would silently break it.
 
-## D4 — Plain objects inside the engine, typed arrays at the boundary (tentative)
+## D4 — Plain objects inside the engine, typed arrays at the boundary
 
 **Context.** Objects (`organism.energy`) are readable; typed arrays (`energy[i]`) are fast and cheap to
 transfer between threads.
@@ -64,6 +64,16 @@ transfer between threads.
 **Consequences.**
 + The engine stays easy to read and debug while we learn it.
 − May need revisiting if profiling shows the engine itself is the bottleneck at large populations.
+
+**Implemented (step 4.1).** `src/sim/snapshot.ts`: `takeSnapshot(world)` flattens organisms into one
+`Float64Array` (one row of `ORG.stride` numbers per organism; `ORG` names the columns) and food into
+one `Float32Array` of x, y pairs. The renderer reads only snapshots, never the `World`.
+- Float64 for organisms because ids grow all run long and Float32 stores integers exactly only up to
+  2^24; Float32 for food, which only needs screen positions.
+- A snapshot shares no memory with the world and does not touch its RNG, so taking one cannot change
+  the simulation (tested).
+- Cost at 64× (~3,100 organisms, ~2,400 pellets): 0.07 ms and 268 KB, against ~1 ms per tick; and it
+  is taken once per frame, not once per tick.
 
 ## D5 — ESLint (not Oxlint), Vitest for tests
 
