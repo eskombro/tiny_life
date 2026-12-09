@@ -1,3 +1,5 @@
+import { FoldTitle } from './FoldTitle.tsx'
+import { useFold } from './useFold.ts'
 import type { SimConfig } from '../sim/config.ts'
 
 /**
@@ -165,6 +167,9 @@ const SECTIONS: Section[] = [
  *
  * `baseline` is the current scenario's config: values that differ from it are highlighted, and
  * "Scenario defaults" puts every slider back to it.
+ *
+ * Foldable on its title, and so is each group (remembered). A folded part that holds a changed value
+ * says so with a red dot on its title.
  */
 export function EnvironmentPanel(props: {
   config: SimConfig
@@ -173,42 +178,71 @@ export function EnvironmentPanel(props: {
 }) {
   const { config, baseline, onChange } = props
   const isBaseline = config === baseline
+  const [open, toggle] = useFold('environment', true)
+  const changedIn = (section: Section) => section.sliders.some((def) => def.get(config) !== def.get(baseline))
 
   return (
     <>
       <header className="panel-header">
-        <h2>Environment</h2>
+        <h2>
+          <FoldTitle open={open} onToggle={toggle} controls="environment-settings" changed={SECTIONS.some(changedIn)}>
+            Environment
+          </FoldTitle>
+        </h2>
         <button type="button" onClick={() => onChange(baseline)} disabled={isBaseline}>
           Scenario defaults
         </button>
       </header>
 
-      {SECTIONS.map((section) => (
-        <section key={section.title} className="panel-section">
-          <h3>
-            {section.title}
-            {section.note && <span className="panel-note">{section.note}</span>}
-          </h3>
-          {section.sliders.map((def) => {
-            const value = def.get(config)
-            const changed = value !== def.get(baseline)
-            return (
-              <label key={def.label} className="setting" title={def.help}>
-                <span className="setting-label">{def.label}</span>
-                <span className={changed ? 'setting-value changed' : 'setting-value'}>{def.format(value, config)}</span>
-                <input
-                  type="range"
-                  min={def.min}
-                  max={def.max}
-                  step={def.step}
-                  value={value}
-                  onChange={(event) => onChange(def.set(config, Number(event.target.value)))}
-                />
-              </label>
-            )
-          })}
-        </section>
-      ))}
+      <div id="environment-settings" hidden={!open}>
+        {SECTIONS.map((section) => (
+          <SettingsGroup key={section.title} section={section} config={config} baseline={baseline} onChange={onChange} changed={changedIn(section)} />
+        ))}
+      </div>
     </>
+  )
+}
+
+/**
+ * The one group open on a first visit: food is the setting that changes a world the most, and the
+ * others stay a click away (folded, they still show a red dot if changed).
+ */
+const OPEN_BY_DEFAULT = 'food'
+
+/** One group of sliders (Food, Life, …), foldable on its title. A component of its own: one fold state each. */
+function SettingsGroup(props: { section: Section; config: SimConfig; baseline: SimConfig; onChange: (next: SimConfig) => void; changed: boolean }) {
+  const { section, config, baseline, onChange, changed } = props
+  const key = section.title.toLowerCase().replace(/\s+/g, '-')
+  const [open, toggle] = useFold(`environment.${key}`, key === OPEN_BY_DEFAULT)
+  const id = `settings-${key}`
+  return (
+    <section className="panel-section">
+      <h3>
+        <FoldTitle open={open} onToggle={toggle} controls={id} changed={changed}>
+          {section.title}
+        </FoldTitle>
+        {section.note && <span className="panel-note">{section.note}</span>}
+      </h3>
+      <div id={id} hidden={!open}>
+        {section.sliders.map((def) => {
+          const value = def.get(config)
+          const isChanged = value !== def.get(baseline)
+          return (
+            <label key={def.label} className="setting" title={def.help}>
+              <span className="setting-label">{def.label}</span>
+              <span className={isChanged ? 'setting-value changed' : 'setting-value'}>{def.format(value, config)}</span>
+              <input
+                type="range"
+                min={def.min}
+                max={def.max}
+                step={def.step}
+                value={value}
+                onChange={(event) => onChange(def.set(config, Number(event.target.value)))}
+              />
+            </label>
+          )
+        })}
+      </div>
+    </section>
   )
 }

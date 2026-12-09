@@ -447,6 +447,63 @@ input[type='range']:focus-visible {
   color: var(--muted);
 }
 
+/*
+ * Section titles that fold their section (FoldTitle.tsx): the title itself is the button, with a
+ * chevron before it. Plain text, no button chrome (selectors raised above .panel button's own).
+ */
+.panel .fold-title,
+.panel .fold-title:hover:not(:disabled) {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  /* The chevron hangs in the panel's margin: titles stay aligned with everything under them, and the
+     title rows keep their width (the Environment row has none to spare). */
+  margin: 0 0 0 -16px;
+  padding: 0;
+  font: inherit;
+  letter-spacing: inherit;
+  color: inherit;
+  background: none;
+  border: none;
+  cursor: pointer;
+}
+
+.panel .fold-title svg {
+  flex-shrink: 0;
+  width: 11px;
+  height: 11px;
+  color: var(--muted);
+}
+
+.panel .fold-title:hover svg {
+  color: var(--fg);
+}
+
+.panel .fold-title:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* In the phone menu the margin is too narrow to hang it in. */
+.sheet .panel .fold-title,
+.sheet .panel .fold-title:hover:not(:disabled) {
+  margin-left: 0;
+}
+
+/* A folded section holding a changed value: a small red dot after its title. */
+.fold-changed {
+  width: 6px;
+  height: 6px;
+  margin-left: 2px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+/* A folded group keeps only its title: no gap left under it. */
+.panel h3:has(.fold-title[aria-expanded='false']) {
+  margin-bottom: 4px;
+}
+
 .panel-note {
   font-size: 11px;
   font-weight: 500;

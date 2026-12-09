@@ -887,3 +887,18 @@ so it often comes of age above its threshold and splits at once.
 - **Lower thresholds at 0.4** (117 vs ~130): the young bank energy while they wait, so a high
   threshold no longer buys anything; cheap early splitting is what's left. Plausible, but at 10 seeds
   a hint, not a result.
+
+## D37 — Every sidebar section folds on its title
+
+Scenario, Environment and each settings group (Food, Life, Evolution, New world) fold by clicking
+their title (`FoldTitle.tsx`: a button with a chevron, inside the heading, `aria-expanded` /
+`aria-controls`, so it reads as a disclosure). Each state is remembered (`useFold`, localStorage).
+
+- **Folded keeps the title row**: the scenario picker stays (it is that row), the description and
+  timeline go; Environment keeps its "Scenario defaults" button.
+- **A folded part holding a changed value shows a red dot** on its title: folding never hides that
+  a setting differs from the scenario.
+- **The chevron hangs in the panel's margin** (desktop), so titles stay aligned with their content
+  and the Environment row keeps its width; in the phone menu, too narrow a margin, it sits inline.
+- **First visit: only Food is open** (with Environment, its container). Food changes a world the
+  most; the rest is one click away.
