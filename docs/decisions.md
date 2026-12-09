@@ -299,3 +299,29 @@ talk to the same worker, and React state must stay consistent with what the work
   check flags a message the host forgot.
 − If the worker restarts (StrictMode in dev), its pause/speed reset while the buttons keep their
   state. Harmless at mount; to fix if `start()` is ever called at another time.
+
+## D16 — Environment sliders send the whole config; some settings wait for a reset
+
+**Context.** Step 5.2 lets the user change the environment while the simulation runs. Config fields
+are not all alike: most are read every tick, a few only when a world is created
+(`initialPopulation`, `initialFood`, `initialEnergy`), and the size is baked into the world
+(the food grid, every position).
+
+**Decision.**
+- One message, `setConfig { config }`, carrying the whole config (a few hundred bytes). No partial
+  "patch" messages, so no merge logic for nested objects (`energy`, `mutation`, `foodGrowth`).
+- `setConfig(world, config)` in `sim/world.ts` swaps `world.config` between ticks and throws if the
+  size changes. Creation-only fields are accepted and simply wait: Reset (and the automatic restart
+  after an extinction) creates the next world from the latest config. The panel labels them
+  "Applied on Reset".
+- The config lives in `App` state (the panel and Reset both need it); the slider's handler updates
+  the state and sends the message (D15).
+- `EnvironmentPanel` is driven by a table: each slider is `{ get, set, min, max, step, format }`, with
+  `set` returning a new config (never mutating), so adding a slider is one entry.
+
+**Consequences.**
++ Live experiments: raising food growth took a population from 49 to 214 in about 4 seconds.
++ A Population of 1 on Reset grows a single-colour population: one founder's lineage, visible
+  through the neutral hue gene (D7).
+− A run with live changes is no longer reproducible from seed and config alone. Recording each
+  change with its tick would fix that (a replay log), if we ever need it.

@@ -1,5 +1,5 @@
 import { useEffect, useState, type CSSProperties, type MouseEvent } from 'react'
-import { DEFAULT_CONFIG } from '../sim/config.ts'
+import type { SimConfig } from '../sim/config.ts'
 import { TICKS_PER_SECOND } from '../worker/protocol.ts'
 import type { SimulationClient } from './simulationClient.ts'
 
@@ -22,7 +22,7 @@ const randomSeed = () => Math.floor(Math.random() * 1_000_000)
  * The protocol keeps pause and speed separate (D15). The slider is just a presentation of both:
  * notch 0 sends setPaused(true); any other notch sends setSpeed and setPaused(false).
  */
-export function Controls({ client }: { client: SimulationClient }) {
+export function Controls({ client, config }: { client: SimulationClient; config: SimConfig }) {
   const [speedIndex, setSpeedIndex] = useState(NORMAL_SPEED_INDEX)
   /** The last non-zero notch, so Space resumes at the speed you paused from. */
   const [resumeIndex, setResumeIndex] = useState(NORMAL_SPEED_INDEX)
@@ -44,7 +44,8 @@ export function Controls({ client }: { client: SimulationClient }) {
     if (!paused) changeSpeed(0) // stepping only makes sense on a stopped world
     client.send({ type: 'stepOnce' })
   }
-  const reset = () => client.send({ type: 'init', config: DEFAULT_CONFIG, seed: randomSeed() })
+  /** A new world from the current settings, including the "on reset" ones. */
+  const reset = () => client.send({ type: 'init', config, seed: randomSeed() })
 
   /**
    * Clicking a button with the mouse would focus it, and browsers make Space press the focused

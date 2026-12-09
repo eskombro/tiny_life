@@ -8,7 +8,7 @@
  */
 
 import { takeSnapshot } from '../sim/snapshot.ts'
-import { createWorld, step, type World } from '../sim/world.ts'
+import { createWorld, setConfig, step, type World } from '../sim/world.ts'
 import { FixedStepClock } from './clock.ts'
 import { TICKS_PER_SECOND, type FromWorker, type ToWorker } from './protocol.ts'
 
@@ -41,6 +41,10 @@ export class SimulationHost {
         return null
       case 'stepOnce':
         this.run(1)
+        return null
+      case 'setConfig':
+        // The automatic restart after extinction reuses world.config, so it gets the new one too.
+        if (this.world) setConfig(this.world, msg.config)
         return null
       default: {
         const unhandled: never = msg

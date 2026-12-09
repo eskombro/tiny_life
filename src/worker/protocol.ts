@@ -34,6 +34,11 @@ export type ToWorker =
   | { type: 'setSpeed'; ticksPerSecond: number }
   /** Run exactly one tick, typically while paused. */
   | { type: 'stepOnce' }
+  /**
+   * Replace the running world's config (sliders). The size must stay the same; fields only read at
+   * creation (initialPopulation, …) take effect at the next init or restart. See sim's setConfig.
+   */
+  | { type: 'setConfig'; config: SimConfig }
 
 /** Worker → page. The seed is in the snapshot (it changes when an extinct world restarts). */
 export type FromWorker = {

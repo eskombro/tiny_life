@@ -139,6 +139,48 @@ describe('SimulationHost controls', () => {
   })
 })
 
+describe('SimulationHost setConfig', () => {
+  it('applies live changes from the next tick (no food growth ⇒ food never increases)', () => {
+    const host = new SimulationHost()
+    host.handle({ type: 'init', config: DEFAULT_CONFIG, seed: 1 })
+    host.handle({ type: 'setConfig', config: { ...DEFAULT_CONFIG, foodGrowth: { kind: 'uniform', pelletsPerTick: 0 } } })
+
+    let food = snapshotOf(host).snapshot.foodCount
+    for (let i = 0; i < 300; i++) {
+      host.handle({ type: 'stepOnce' })
+      const now = snapshotOf(host).snapshot.foodCount
+      expect(now).toBeLessThanOrEqual(food)
+      food = now
+    }
+  })
+
+  it('refuses to resize a running world', () => {
+    const host = new SimulationHost()
+    host.handle({ type: 'init', config: DEFAULT_CONFIG, seed: 1 })
+    const bigger = { ...DEFAULT_CONFIG, width: DEFAULT_CONFIG.width * 2 }
+    expect(() => host.handle({ type: 'setConfig', config: bigger })).toThrow(/size/)
+  })
+
+  it('uses the new config when an extinct world restarts', () => {
+    const host = new SimulationHost()
+    host.handle({ type: 'init', config: DEFAULT_CONFIG, seed: 1 })
+    // Doom the running world, and ask for a different population "on reset".
+    const doomed: SimConfig = {
+      ...DEFAULT_CONFIG,
+      foodGrowth: { kind: 'uniform', pelletsPerTick: 0 },
+      maxAge: 2,
+      initialPopulation: 7,
+    }
+    host.handle({ type: 'setConfig', config: doomed })
+
+    for (let i = 0; i < 100 && snapshotOf(host).snapshot.seed === 1; i++) host.handle({ type: 'stepOnce' })
+
+    const { snapshot } = snapshotOf(host)
+    expect(snapshot.seed).toBe(2)
+    expect(snapshot.organismCount).toBe(7)
+  })
+})
+
 describe('transferables', () => {
   it('moves the snapshot buffers: the receiver gets the data, the sender keeps empty arrays', () => {
     const host = new SimulationHost()

@@ -63,6 +63,23 @@ export interface World {
   foodGrid: SpatialGrid<Food>
 }
 
+/**
+ * Replace the config of a running world (e.g. from a slider). Takes effect from the next tick.
+ *
+ * Most fields are read every tick, so they act at once. A few only matter when a world is created
+ * (initialPopulation, initialFood, initialEnergy): changing them has no effect until a new world.
+ * The size cannot change at all: the food grid and every position were built for it.
+ *
+ * Note: a run is reproducible from its seed and config only if the config isn't changed mid-run
+ * (or if we also record at which tick each change happened).
+ */
+export function setConfig(world: World, config: SimConfig): void {
+  if (config.width !== world.config.width || config.height !== world.config.height) {
+    throw new Error('A running world cannot change size: create a new world instead.')
+  }
+  world.config = config
+}
+
 /** Build a fresh world. Same config + same seed ⇒ the very same world. */
 export function createWorld(config: SimConfig, seed: number): World {
   const world: World = {
