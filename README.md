@@ -1,75 +1,48 @@
-# React + TypeScript + Vite
+# Tiny Life
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+An open-source, browser-based artificial-life simulator where small organisms compete, reproduce and evolve in a 2D ecosystem.
 
-Currently, two official plugins are available:
+> Early development: the project scaffold is in place; the simulation is being built step by step.
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+# Main features and functionalities
 
-## React Compiler
+- A living 2D ecosystem: organisms seek food, manage energy, reproduce and die; food regenerates.
+- Inherited traits (speed, vision, metabolism, reproduction threshold) that mutate across generations.
+- Select any organism to inspect its traits and state.
+- Control the simulation: speed, pause, reset, environmental conditions.
+- Predefined scenarios such as famine or food abundance.
+- Population statistics and charts that make evolution visible.
+- Deterministic: the same seed and settings always produce the same run.
+- Runs entirely client-side: no backend, no account.
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the ESLint configuration
-
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
-
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
-
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+# Main parts of the project
 
 ```
-
-You can also install [eslint-plugin-react-x](https://npmx.dev/package/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://npmx.dev/package/eslint-plugin-react-dom) for React-specific lint rules:
-
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
-
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-
+src/
+  sim/      Pure, deterministic simulation engine (no DOM, no React)
+  render/   Canvas 2D drawing of world snapshots
+  ui/       React components: controls, inspector, charts
+  main.tsx  App entry point
+docs/
+  decisions.md   Log of design decisions and their rationale
 ```
+
+Dependencies flow one way: `ui → render → sim`. The engine knows nothing about how it is displayed,
+which keeps it testable and lets it run in a Web Worker. See [docs/decisions.md](docs/decisions.md).
+
+Built with TypeScript, React, Vite, Canvas 2D and Web Workers.
+
+## Development
+
+```bash
+npm install
+npm run dev        # start the dev server
+npm test           # run tests (Vitest, watch mode)
+npm run typecheck  # type-check (the dev server does not)
+npm run lint       # lint, including the engine's purity rules
+npm run build      # type-check and build static files into dist/
+```
+
+## License
+
+[MIT](LICENSE)
