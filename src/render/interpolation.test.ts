@@ -11,7 +11,7 @@ function snap(tick: number, orgs: [number, number, number, number][], seed = 1, 
     organisms.set([id, x, y, heading], n * ORG.stride) // id, x, y, heading are the first four columns
   })
   return {
-    seed, tick, foodFactor: 1, eventLabel: null, width: 100, height: 100, organismRadius: 5,
+    seed, tick, foodFactor: 1, eventLabel: null, width: 100, height: 100, organismRadius: 5, maxAge: 3000,
     organismCount: orgs.length, organisms, foodCount: food.length / FOOD.stride, food: new Float32Array(food),
   }
 }

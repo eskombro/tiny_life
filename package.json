@@ -13,6 +13,7 @@
     "bench": "node bench/step-bench.ts"
   },
   "dependencies": {
+    "@fontsource-variable/inter-tight": "^5.3.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },

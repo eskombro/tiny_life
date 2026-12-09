@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { populationChart, traitCharts } from '../render/historyCharts.ts'
 import type { HistoryData } from '../sim/history.ts'
 import type { SimulationClient } from './simulationClient.ts'
+import { FoldIcon } from './FoldIcon.tsx'
 import { keepFocus } from './keepFocus.ts'
 import { TimeChart } from './TimeChart.tsx'
 
@@ -20,45 +21,69 @@ type View = (typeof VIEWS)[number]['id']
  *   - Traits: one small chart per evolving trait. Their units differ (speed ≈ 2, vision ≈ 60), so they
  *     can't share a y axis; side-by-side charts with a common time axis compare them honestly.
  * Pulls the stats history from the worker a few times a second (D19).
+ *
+ * Foldable (on desktop): folded, only the tab row stays, the dish takes the room, and the history is
+ * no longer fetched (nobody is looking at it).
  */
-export function StatsPanel({ client }: { client: SimulationClient }) {
+export function StatsPanel(props: { client: SimulationClient; folded?: boolean; onToggleFold?: () => void }) {
+  const { client, folded = false, onToggleFold } = props
   const [history, setHistory] = useState<HistoryData | null>(null)
   const [view, setView] = useState<View>('population')
 
   useEffect(() => {
+    if (folded) return
     const timer = setInterval(() => {
       client.requestHistory() // the reply arrives later; meanwhile, show the previous one
       setHistory(client.history) // a new object only when a new reply arrived: otherwise no re-render
     }, REFRESH_MS)
     return () => clearInterval(timer)
-  }, [client])
+  }, [client, folded])
 
   // Build chart data only when a new history arrives (or the view changes), not on every hover.
   const population = useMemo(() => (history && view === 'population' ? populationChart(history) : null), [history, view])
   const traits = useMemo(() => (history && view === 'traits' ? traitCharts(history) : null), [history, view])
 
+  // Unfolding from a tab opens that view; the fold button keeps the current one.
+  const choose = (id: View) => {
+    setView(id)
+    if (folded) onToggleFold?.()
+  }
+
   return (
-    <section className="stats" aria-label="Statistics">
+    <section className={folded ? 'stats folded' : 'stats'} aria-label="Statistics">
       <div className="stats-tabs" role="tablist" aria-label="Charts">
         {VIEWS.map((v) => (
           <button
             key={v.id}
             role="tab"
-            aria-selected={view === v.id}
-            className={view === v.id ? 'active' : undefined}
+            aria-selected={!folded && view === v.id}
+            className={!folded && view === v.id ? 'active' : undefined}
             onMouseDown={keepFocus}
-            onClick={() => setView(v.id)}
+            onClick={() => choose(v.id)}
           >
             {v.label}
           </button>
         ))}
-        {view === 'traits' && (
+        {!folded && view === 'traits' && (
           <span className="stats-note">Line: mean of the living. Shading: ±1 standard deviation. Axes: each trait’s full genetic range.</span>
         )}
+        {onToggleFold && (
+          <button
+            type="button"
+            className="fold-button"
+            onMouseDown={keepFocus}
+            onClick={onToggleFold}
+            aria-expanded={!folded}
+            title={folded ? 'Show the charts' : 'Hide the charts: a bigger dish'}
+          >
+            {folded ? 'Show charts' : 'Hide charts'}
+            <FoldIcon direction={folded ? 'up' : 'down'} />
+          </button>
+        )}
       </div>
-      {!history && <p className="muted">Collecting…</p>}
-      {population && <TimeChart title="Organisms and food" data={population} />}
-      {traits && (
+      {!folded && !history && <p className="muted">Collecting…</p>}
+      {!folded && population && <TimeChart title="Organisms and food" data={population} />}
+      {!folded && traits && (
         <div className="stats-grid">
           {traits.map((c) => (
             <TimeChart key={c.trait} title={c.title} note={c.unit} data={c.data} />

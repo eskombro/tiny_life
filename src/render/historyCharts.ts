@@ -10,13 +10,13 @@ import type { ChartBand, ChartData } from './chart.ts'
 import { climateOf } from './climate.ts'
 
 /**
- * Series colours, checked with a palette validator against the chart surface (#111821): both inside
- * the readable lightness band for a dark background, and far apart even with colour blindness.
- * Food is a darker step of the pellets' green, so the chart and the dish speak the same language.
+ * Series colours, checked with a palette validator against a light surface: both inside the
+ * readable lightness band, and far apart even with colour blindness. (Black and grey, the obvious
+ * Swiss pair, fail it: grey reads as "no colour", not as a series.)
  */
 export const SERIES_COLORS = {
-  organisms: '#9887ef',
-  food: '#2fb07c',
+  organisms: '#8b6cf2',
+  food: '#23a36f',
 } as const
 
 /** One column of the history (e.g. STAT.population), as an array with one value per row. */

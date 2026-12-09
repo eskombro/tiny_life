@@ -37,21 +37,24 @@ export interface Viewport {
 /**
  * Scale the world to fit inside the canvas (keeping its aspect ratio), centred, `padding` CSS pixels
  * from the edges at least. `rotate` turns it a quarter turn (the caller decides: see SimulationCanvas).
+ * `headroom`: extra CSS pixels kept free above the dish (for the HUD line), on top of the padding.
  */
 export function fitWorld(
   cssWidth: number,
   cssHeight: number,
   worldWidth: number,
   worldHeight: number,
-  { padding = 24, rotate = false }: { padding?: number; rotate?: boolean } = {},
+  { padding = 24, rotate = false, headroom = 0 }: { padding?: number; rotate?: boolean; headroom?: number } = {},
 ): Viewport {
   // On screen, a turned world is worldHeight wide and worldWidth tall.
   const across = rotate ? worldHeight : worldWidth
   const down = rotate ? worldWidth : worldHeight
-  const scale = Math.max(0.01, Math.min((cssWidth - 2 * padding) / across, (cssHeight - 2 * padding) / down))
+  const availableHeight = cssHeight - 2 * padding - headroom
+  const scale = Math.max(0.01, Math.min((cssWidth - 2 * padding) / across, availableHeight / down))
   const width = across * scale
   const height = down * scale
-  return { scale, rotated: rotate, left: (cssWidth - width) / 2, top: (cssHeight - height) / 2, width, height }
+  const top = padding + headroom + (availableHeight - height) / 2 // centred in what is left
+  return { scale, rotated: rotate, left: (cssWidth - width) / 2, top, width, height }
 }
 
 /**

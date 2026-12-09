@@ -68,11 +68,11 @@ export interface PlotArea {
 }
 
 export const CHART_COLORS = {
-  grid: '#1b2631',
-  baseline: '#2c3a48',
-  text: '#7d8b96',
-  crosshair: '#7d8b96',
-  surface: '#111821', // the dish colour: rings around hover dots are cut out of it
+  grid: '#ecece6',
+  baseline: '#111111',
+  text: '#6b6b6b',
+  crosshair: '#6b6b6b',
+  surface: '#f4f4f0', // the page colour: rings around hover dots are cut out of it
 } as const
 
 const FONT = '11px system-ui, -apple-system, "Segoe UI", sans-serif'

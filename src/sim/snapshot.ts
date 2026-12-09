@@ -32,7 +32,9 @@ export const ORG = {
   vision: 7,
   hue: 8,
   reproductionThreshold: 9,
-  stride: 10,
+  /** Ticks lived (the renderer draws the young smaller: see render/growth.ts). */
+  age: 10,
+  stride: 11,
 } as const
 
 /** Same idea for food: [x, y, x, y, ...]. */
@@ -52,6 +54,8 @@ export interface Snapshot {
   width: number
   height: number
   organismRadius: number
+  /** The lifespan, in ticks (config.maxAge): with ORG.age, how far through its life an organism is. */
+  maxAge: number
   organismCount: number
   /**
    * Float64 (not Float32) because ids keep growing for the whole run: Float32 only stores integers
@@ -82,6 +86,7 @@ export function takeSnapshot(world: World): Snapshot {
     organisms[row + ORG.vision] = o.traits.vision
     organisms[row + ORG.hue] = o.traits.hue
     organisms[row + ORG.reproductionThreshold] = o.traits.reproductionThreshold
+    organisms[row + ORG.age] = o.age
   }
 
   const food = new Float32Array(pellets.length * FOOD.stride)
@@ -98,6 +103,7 @@ export function takeSnapshot(world: World): Snapshot {
     width: config.width,
     height: config.height,
     organismRadius: config.organismRadius,
+    maxAge: config.maxAge,
     organismCount: orgs.length,
     organisms,
     foodCount: pellets.length,

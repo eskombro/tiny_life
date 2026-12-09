@@ -54,3 +54,17 @@ describe('screen ↔ world', () => {
     expect(worldToScreen(v, 10, 0).y).toBeGreaterThan(origin.y)
   })
 })
+
+describe('fitWorld headroom', () => {
+  it('keeps the band above the dish free and centres the dish in what is left', () => {
+    // Limited by height: 400 - 2·10 - 20 = 360 px for 700 units.
+    const v = fitWorld(2000, 400, 1000, 700, { padding: 10, headroom: 20 })
+    expect(v.scale).toBeCloseTo(360 / 700)
+    expect(v.top).toBeCloseTo(30)
+    expect(v.top + v.height).toBeCloseTo(390)
+  })
+
+  it('changes nothing by default', () => {
+    expect(fitWorld(800, 600, 1000, 700)).toEqual(fitWorld(800, 600, 1000, 700, { headroom: 0 }))
+  })
+})

@@ -618,3 +618,99 @@ esklab projects, at tinylife.esklab.com, on every push to `main`.
   name. `index.html` is `no-cache`: always checked, so a new version is picked up at once.
 - A final step checks the site answers 200; only a warning, since on the first deploy DNS or the
   certificate may still be on their way.
+
+## D27 — A visual identity: the "Swiss lab" theme
+
+**Context.** The dark dashboard look was generic. We mocked up eight directions (deep sea, field
+notebook, microscope, sticker, pixel art, Swiss, blueprint, Bauhaus) on a design canvas before
+building anything, then four organism shapes for the chosen one. Chosen: Swiss, with drop-shaped
+organisms (F1).
+
+**Decision.**
+- **Style**: off-white paper (`#f4f4f0`), black ink, thin rules, slightly rounded corners (6 px), one typeface
+  (Inter Tight, bundled through `@fontsource`, OFL: no request to a font service). Big, tight,
+  heavy numbers and titles; small medium-weight labels.
+- **One accent, red**, kept for what needs attention: the selected organism, settings changed from
+  the scenario's, the active tab. A red that passes 4.5:1 on white (`#c81e16`) is used for text.
+- **Tokens**: every colour is a CSS variable. The side panel is the theme inverted: it redefines the
+  same variables, so its rules carry no colours of their own (and the phone menu puts them back).
+  The canvas keeps a small copy of the values (reading CSS variables every frame would be wasteful).
+- **The dish**: white paper under a soft light: a faint radial shade towards the corners and a fine
+  grain (a 128 px tile of random specks, made once and repeated). A grid was tried and dropped: too
+  busy behind the organisms.
+  These layers are drawn once into a cached offscreen canvas and copied each frame: redrawn every
+  frame, the shadow's blur and the full-dish fills cost ~26 ms of a 40 ms frame wherever the browser
+  draws the canvas in software (measured: 40 ms → 2.8 ms a frame with the cache). The climate's wash,
+  which eases over time, is a translucent fill on top (cheap).
+- **Stage**: the canvas around the dish is a darker warm grey (`#d2d2c9`), so the white dish stands
+  out as an object; on phones the whole screen behind it takes the same colour, with no seam.
+  On desktop the control bar sits on the stage too, under the dish: dish and controls read as one
+  instrument, the charts (below the stage's edge, on the page) as a separate section.
+- **Soft edges**: raised surfaces (the dish, the control bar, cards, the phone menu) are outlined by a
+  translucent edge and a soft shadow, not an ink line: they sit on the stage instead of being cut
+  out of it. Ink lines are kept for typography (the panel's rules, the scenario's underline).
+- **Food**: dark warm-grey dots (6.4:1 on white), never under 1.3 CSS px of radius, so they stay
+  visible on a phone's small dish. Grey, not a colour: organisms own the colours.
+- **Organisms**: a drop (blunt front, tapering tip that sways, one white eye). The tip's length still
+  shows the speed gene; starving organisms still fade.
+- **Organism colour** (`render/organismColor.ts`): the hue gene is mapped onto 140°–320° (greens to
+  magentas), so organisms are never red. The gene circle is *folded* rather than squeezed, so genes
+  either side of 0° stay similar colours (the hue is a lineage marker); the cost is that h and 360-h
+  share a colour. Fixed saturation and lightness: every organism reads equally on white.
+- **Charts**: violet and green series, checked with the palette validator on a light surface. Black
+  and grey, the obvious Swiss pair, fail it (grey reads as "no colour").
+
+**Rejected.** A soft pastel "cozy" theme (built, then dropped: too sweet, not what Tiny Life should
+feel like). Full-range hues for organisms (red would clash with the selection).
+
+## D28 — Foldable panels on desktop
+
+**Context.** On a laptop screen the side panel (290 px) and the charts (~170 px) take a good share of
+the window, and the dish is what you mostly want to watch.
+
+**Decision.** Both fold, each with its own button:
+- The **side panel** opens and closes with the classic three-lines menu button (✕ to close, as on
+  phones). Closed, it is a 40 px strip; the whole strip is the button that opens it (an easy target).
+  Its contents unmount: their state lives in App.
+- The **charts** fold to their tab row. Clicking a tab while folded unfolds to that view. Folded,
+  the history is not fetched at all.
+- The canvas already redraws at any size (ResizeObserver), so the dish simply grows.
+- Each choice is remembered (`localStorage`, `useStoredFlag`), and silently isn't where storage is
+  unavailable. The run controls never fold: pausing must always be one click away.
+
+**Not on phones**: there, everything but the dish is already in a menu that closes (D24).
+
+## D29 — A steady HUD line on narrow dishes
+
+**Context.** On phones the line above the dish ("tick · organisms · food · seed · event") broke: parts
+blinked in and out as counts changed, the line could run past the dish when there was an event, and
+upright with the menu open it slid under the floating buttons.
+
+**Decision.** `render/hud.ts`, a pure function (`layoutHud`) the renderer calls with the canvas's
+`measureText`; tested with a fake font, and checked in the page with the real one.
+- **Steady**: what fits is decided from stand-in numbers (every digit a 0, counts at least 3 digits,
+  the tick at least 5), not the live ones: proportional digits differ in width, and deciding from live
+  numbers made parts flip every few frames near the limit.
+- **Order of giving way**: the seed, the food, the organisms (the tick stays); then the event loses
+  its "(food ×…)" (the dot still shows the climate); then what is left is cut with "…". It never
+  runs past the dish's width.
+- **Room**: upright, the dish keeps 20 px of headroom, so the line clears the floating buttons.
+
+## D30 — Organisms are born small and grow up
+
+**Context.** Every organism looked the same size: you couldn't tell a newborn from an old one, and
+births were easy to miss.
+
+**Decision.** The drawn size follows age (`render/growth.ts`):
+- born at half size; adult size after the first 20% of the lifespan, easing out (fastest just after
+  birth, so a birth is visible at once); then slowly up to 110% at the end of life;
+- measured against the lifespan (`config.maxAge`), not in ticks: a longer-lived world has longer
+  childhoods;
+- **drawing only**: the physical radius (eating, everything in the simulation) is unchanged, so no
+  result changes and determinism is untouched;
+- the snapshot gains an `age` column and `maxAge`; playback blends the age like positions, so growth
+  is smooth between ticks.
+
+**Rejected.** A physical size that grows (young organisms reaching less food): a real change to the
+simulation and to evolution. Possible later, as a deliberate experiment, not as a side effect of a
+visual change.

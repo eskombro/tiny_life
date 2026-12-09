@@ -1,15 +1,54 @@
-/* Global styles: a dark "petri dish" theme that will host the canvas. */
+/*
+ * Global styles: the "Swiss lab" theme (D27). Off-white paper, black ink, thin rules, square corners,
+ * one typeface (Inter Tight), and a single accent: red, kept for what needs attention (the selected
+ * organism, changed settings, the active tab).
+ *
+ * Every colour is a token below. The side panel is the theme inverted: it redefines the same tokens
+ * (see .panel), so its rules need no colours of their own.
+ * Text tokens were checked for contrast: muted 5.0:1 on the page, accent-ink 5.3:1 on white.
+ */
 
 :root {
-  color-scheme: dark;
-  --bg: #0b0f14;
-  --fg: #d7e2ea;
-  --muted: #7d8b96;
-  --accent: #5fd3a5;
+  color-scheme: light;
+  --bg: #f4f4f0; /* the page */
+  --surface: #ffffff; /* the dish, charts, the inspector */
+  --stage: #d2d2c9; /* around the dish (the canvas's background, renderer.ts): darker, so the dish stands out */
+  --fg: #111111; /* ink */
+  --muted: #6b6b6b;
+  --line: #111111; /* rules and outlines */
+  --line-soft: #d9d9d2; /* quiet dividers */
+  --edge: rgb(17 17 17 / 0.14); /* the outline of a raised surface (dish, bars, cards): soft, not ink */
+  --shadow: 0 1px 2px rgb(40 36 25 / 0.08), 0 4px 14px rgb(40 36 25 / 0.08);
+  --radius: 6px; /* corners: rounded, just a bit */
+  --well: #e4e4de; /* slider tracks, meter backgrounds */
+  --accent: #e3241b; /* red: fills and lines */
+  --accent-ink: #c81e16; /* red for text (the brighter red is under 4.5:1 on white) */
+  --warn-ink: #9a5a0a;
 
-  font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+  font-family: 'Inter Tight Variable', 'Helvetica Neue', Arial, sans-serif;
   color: var(--fg);
   background: var(--bg);
+}
+
+/* The dark side panel: same tokens, inverted. */
+.panel {
+  color-scheme: dark;
+  --bg: #111111;
+  --surface: #1c1c1a;
+  --fg: #f4f4f0;
+  --muted: #a3a39b;
+  --line: #f4f4f0;
+  --line-soft: #3a3a36;
+  --edge: rgb(244 244 240 / 0.18);
+  --well: #3a3a36;
+  --accent-ink: #ff6a5f;
+  --warn-ink: #e0a64a;
+}
+
+button,
+select,
+input {
+  font-family: inherit;
 }
 
 *,
@@ -57,37 +96,64 @@ body,
   grid-row: 1;
 }
 
-.controls {
-  grid-column: 1;
-  grid-row: 2;
-  justify-self: center;
-  margin-bottom: 12px;
-  display: flex;
-  gap: 8px;
-  align-items: center;
-  padding: 8px;
-  border: 1px solid #1e2a36;
-  border-radius: 12px;
-  background: rgb(17 24 33 / 0.85);
-  backdrop-filter: blur(6px);
+/* The side panel folded: a thin strip, and the dish takes the width. */
+.app.panel-folded {
+  grid-template-columns: minmax(0, 1fr) 40px;
 }
 
+
+/*
+ * The control bar sits on the stage, under the dish: dish and controls read as one instrument, and
+ * the charts, below the stage's edge, as a separate section. (The wrapper is the row's full width,
+ * in the stage colour; the bar is centred in it.)
+ */
+.stage-controls {
+  grid-column: 1;
+  grid-row: 2;
+  display: flex;
+  justify-content: center;
+  padding: 0 16px 18px;
+  background: var(--stage);
+  border-bottom: 1px solid var(--edge);
+}
+
+.controls {
+  display: flex;
+  gap: 0;
+  align-items: stretch;
+  border: 1px solid var(--edge);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  overflow: hidden; /* the cells' hover colour follows the rounded corners */
+}
+
+/* Buttons: flat, ink on paper; they invert on hover. */
 .controls button,
 .panel button {
-  font: inherit;
-  font-size: 13px;
+  font-size: 14px;
+  font-weight: 600;
   color: var(--fg);
-  background: #18222d;
-  border: 1px solid #263443;
-  border-radius: 8px;
-  padding: 6px 12px;
+  background: transparent;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 6px 14px;
   cursor: pointer;
   font-variant-numeric: tabular-nums;
 }
 
+/* In the control bar, the buttons are cells of one strip (square: the bar rounds the ends). */
+.controls button {
+  border: none;
+  border-left: 1px solid var(--edge);
+  border-radius: 0;
+  padding: 0 20px;
+}
+
 .controls button:hover:not(:disabled),
 .panel button:hover:not(:disabled) {
-  background: #213040;
+  color: var(--bg);
+  background: var(--fg);
 }
 
 .controls button:disabled,
@@ -100,7 +166,7 @@ body,
 .controls button:focus-visible,
 .panel button:focus-visible {
   outline: 2px solid var(--accent);
-  outline-offset: 1px;
+  outline-offset: -2px;
 }
 
 /*
@@ -108,7 +174,7 @@ body,
  * moves the thumb's centre from thumb/2 to (width - thumb/2); the speed labels use the same formula.
  */
 :root {
-  --thumb: 14px;
+  --thumb: 16px;
 }
 
 input[type='range'] {
@@ -121,61 +187,68 @@ input[type='range'] {
   cursor: pointer;
 }
 
+/* A hairline track and a square ink thumb; the thumb turns red while it's being moved. */
 input[type='range']::-webkit-slider-runnable-track {
-  height: 4px;
-  border-radius: 2px;
-  background: #263443;
+  height: 2px;
+  background: var(--line);
 }
 
 input[type='range']::-moz-range-track {
-  height: 4px;
-  border-radius: 2px;
-  background: #263443;
+  height: 2px;
+  background: var(--line);
 }
 
 input[type='range']::-webkit-slider-thumb {
   appearance: none;
   width: var(--thumb);
   height: var(--thumb);
-  margin-top: -5px; /* centre on the 4px track (WebKit aligns the thumb's top with the track's) */
-  border-radius: 50%;
+  margin-top: -7px; /* centre on the 2px track (WebKit aligns the thumb's top with the track's) */
+  border-radius: 0;
   border: none;
-  background: var(--accent);
+  background: var(--fg);
 }
 
 input[type='range']::-moz-range-thumb {
   width: var(--thumb);
   height: var(--thumb);
-  border-radius: 50%;
+  border-radius: 0;
   border: none;
+  background: var(--fg);
+}
+
+input[type='range']:active::-webkit-slider-thumb {
+  background: var(--accent);
+}
+
+input[type='range']:active::-moz-range-thumb {
   background: var(--accent);
 }
 
 input[type='range']:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 3px;
-  border-radius: 4px;
 }
 
 /* Speed slider, in the control bar. */
 .speed {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 0 6px;
+  gap: 14px;
+  padding: 8px 16px 6px;
 }
 
 .speed-value {
-  min-width: 52px;
-  font-size: 13px;
+  min-width: 64px;
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
   font-variant-numeric: tabular-nums;
   text-align: right;
-  color: var(--accent);
 }
 
 .speed-track {
   position: relative;
-  width: 220px;
+  width: 240px;
   padding-bottom: 16px; /* room for the labels */
 }
 
@@ -196,17 +269,37 @@ input[type='range']:focus-visible {
 }
 
 .speed-labels span.active {
-  color: var(--accent);
+  color: var(--fg);
+  font-weight: 700;
 }
 
-/* Environment panel, on the right. */
+/* The side panel, on the right: black, the theme inverted (tokens at the top). */
 .panel {
   grid-column: 2;
   grid-row: 1 / -1; /* every row, however many there are */
   overflow-y: auto;
-  padding: 16px 18px;
-  border-left: 1px solid #1e2a36;
-  background: #0e141b;
+  padding: 22px 22px;
+  color: var(--fg);
+  background: var(--bg);
+}
+
+/* The name, at the top of the panel, with the fold button beside it. */
+.brand-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 20px;
+  border-top: 3px solid var(--line);
+}
+
+.brand {
+  margin: 0;
+  padding-top: 8px;
+  font-size: 28px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1;
 }
 
 .panel-header {
@@ -218,8 +311,9 @@ input[type='range']:focus-visible {
 
 .panel h2 {
   margin: 0;
-  font-size: 15px;
-  font-weight: 600;
+  font-size: 18px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
 }
 
 .panel button {
@@ -228,8 +322,8 @@ input[type='range']:focus-visible {
 }
 
 .panel-section {
-  padding: 12px 0 4px;
-  border-top: 1px solid #1a2530;
+  padding: 14px 0 4px;
+  border-top: 1px solid var(--line-soft);
 }
 
 .panel-section + .panel-section {
@@ -241,19 +335,15 @@ input[type='range']:focus-visible {
   align-items: baseline;
   justify-content: space-between;
   margin: 0 0 10px;
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  font-size: 12px;
+  font-weight: 500;
   color: var(--muted);
 }
 
 .panel-note {
   font-size: 11px;
-  font-weight: 400;
-  letter-spacing: 0;
-  text-transform: none;
-  color: #c9a45c;
+  font-weight: 500;
+  color: var(--warn-ink);
 }
 
 /* One setting: label and value on a line, the slider underneath. */
@@ -270,13 +360,13 @@ input[type='range']:focus-visible {
 }
 
 .setting-value {
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
-  color: var(--muted);
 }
 
-/* A value that differs from the default stands out. */
+/* A value that differs from the scenario's stands out, in the accent. */
 .setting-value.changed {
-  color: var(--accent);
+  color: var(--accent-ink);
 }
 
 /* Inspector: a card floating over the canvas's top-right corner (same grid cell as the canvas). */
@@ -290,10 +380,10 @@ input[type='range']:focus-visible {
   overflow-y: auto;
   margin: 16px;
   padding: 12px 14px;
-  border: 1px solid #263443;
-  border-radius: 12px;
-  background: rgb(14 20 27 / 0.92);
-  backdrop-filter: blur(6px);
+  border: 1px solid var(--edge);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow);
   font-size: 13px;
 }
 
@@ -306,17 +396,18 @@ input[type='range']:focus-visible {
 
 .inspector h2 {
   margin: 0;
-  font-size: 14px;
-  font-weight: 600;
+  font-size: 18px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
   font-variant-numeric: tabular-nums;
 }
 
 .inspector h3 {
-  margin: 14px 0 2px;
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  margin: 14px 0 4px;
+  padding-top: 6px;
+  border-top: 1px solid var(--line-soft);
+  font-size: 12px;
+  font-weight: 500;
   color: var(--muted);
 }
 
@@ -328,18 +419,17 @@ input[type='range']:focus-visible {
 
 .status {
   font-size: 11px;
-  padding: 1px 7px;
-  border-radius: 999px;
+  font-weight: 600;
+  padding: 1px 6px;
+  border: 1px solid currentcolor;
 }
 
 .status.alive {
-  color: var(--accent);
-  background: rgb(95 211 165 / 0.12);
+  color: var(--fg);
 }
 
 .status.dead {
-  color: #e48a7c;
-  background: rgb(228 138 124 / 0.12);
+  color: var(--accent-ink);
 }
 
 .inspector .close {
@@ -351,13 +441,12 @@ input[type='range']:focus-visible {
   color: var(--muted);
   background: none;
   border: none;
-  border-radius: 6px;
   cursor: pointer;
 }
 
 .inspector .close:hover {
-  color: var(--fg);
-  background: #1e2a36;
+  color: var(--bg);
+  background: var(--fg);
 }
 
 .inspector-note,
@@ -380,6 +469,7 @@ input[type='range']:focus-visible {
 
 .facts dd {
   margin: 0;
+  font-weight: 600;
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
@@ -390,8 +480,9 @@ input[type='range']:focus-visible {
 
 .link {
   font: inherit;
+  font-weight: 600;
   padding: 0;
-  color: var(--accent);
+  color: var(--accent-ink);
   background: none;
   border: none;
   cursor: pointer;
@@ -417,23 +508,22 @@ input[type='range']:focus-visible {
 
 .meter-bar {
   grid-column: 1 / span 2;
-  height: 4px;
-  border-radius: 2px;
-  background: #1e2a36;
+  height: 3px;
+  background: var(--well);
   overflow: hidden;
 }
 
 .meter-bar > span {
   display: block;
   height: 100%;
-  background: var(--accent);
+  background: var(--fg);
 }
 
 /* Scenario picker, at the top of the panel. */
 .scenario {
-  padding-bottom: 14px;
+  padding-bottom: 16px;
   margin-bottom: 14px;
-  border-bottom: 1px solid #1e2a36;
+  border-bottom: 1px solid var(--line-soft);
 }
 
 .scenario-select {
@@ -441,33 +531,36 @@ input[type='range']:focus-visible {
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  font-size: 15px;
-  font-weight: 600;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--muted);
 }
 
+/* The scenario's name is the panel's headline: big, set on a single rule. */
 .scenario select {
   flex: 1;
-  max-width: 150px;
-  font: inherit;
-  font-size: 13px;
-  font-weight: 400;
+  max-width: 170px;
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
   color: var(--fg);
-  background: #18222d;
-  border: 1px solid #263443;
-  border-radius: 8px;
-  padding: 5px 8px;
+  background: transparent;
+  border: none;
+  border-bottom: 2px solid var(--line);
+  border-radius: 0;
+  padding: 2px 0;
   cursor: pointer;
 }
 
 .scenario select:focus-visible {
   outline: 2px solid var(--accent);
-  outline-offset: 1px;
+  outline-offset: 2px;
 }
 
 .scenario-description {
   margin: 10px 0 0;
-  font-size: 12px;
-  line-height: 1.45;
+  font-size: 13px;
+  line-height: 1.5;
   color: var(--muted);
 }
 
@@ -500,15 +593,14 @@ input[type='range']:focus-visible {
 .stats {
   grid-column: 1;
   grid-row: 3;
-  padding: 0 16px 16px;
+  padding: 12px 16px 16px; /* on the page, below the stage's edge */
 }
 
 .time-chart {
   margin: 0;
   padding: 8px 10px 4px;
-  border: 1px solid #1e2a36;
-  border-radius: 12px;
-  background: #111821; /* the dish colour: charts sit on the same surface as the organisms */
+  border-top: 1px solid var(--line-soft);
+  background: transparent;
 }
 
 .time-chart-header {
@@ -521,7 +613,7 @@ input[type='range']:focus-visible {
 
 .time-chart-title {
   color: var(--fg);
-  font-weight: 600;
+  font-weight: 800;
 }
 
 .time-chart-legend {
@@ -532,9 +624,8 @@ input[type='range']:focus-visible {
 /* A short stroke in the series colour: the key for a line (text itself stays in text colours). */
 .line-key {
   display: inline-block;
-  width: 12px;
-  height: 2px;
-  border-radius: 1px;
+  width: 14px;
+  height: 3px;
   margin-right: 6px;
   vertical-align: middle;
 }
@@ -551,9 +642,8 @@ input[type='range']:focus-visible {
 }
 
 .time-chart-canvas:focus-visible {
-  outline: 1px solid var(--accent);
+  outline: 2px solid var(--accent);
   outline-offset: 0;
-  border-radius: 4px;
 }
 
 .chart-readout {
@@ -562,14 +652,16 @@ input[type='range']:focus-visible {
   pointer-events: none; /* never steals the pointer from the canvas */
   padding: 6px 8px;
   font-size: 12px;
-  border: 1px solid #263443;
-  border-radius: 8px;
-  background: rgb(14 20 27 / 0.94);
+  border: 1px solid var(--edge);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow);
   white-space: nowrap;
 }
 
 .chart-readout-title {
   margin-bottom: 3px;
+  font-weight: 700;
   color: var(--fg);
 }
 
@@ -594,20 +686,98 @@ input[type='range']:focus-visible {
   font-size: 11px;
 }
 
-/* Tabs above the charts: Population | Traits. */
+/* Fold / unfold buttons: quiet, text-coloured, inverting on hover like the other buttons. */
+.fold-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+  padding: 4px 8px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+  background: none;
+  border: none;
+  cursor: pointer;
+}
+
+.panel .menu-button {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  margin-top: 6px;
+  padding: 0;
+  border: none;
+}
+
+/* (Selectors as specific as the panel's and tabs' own button rules, which would otherwise win.) */
+.fold-button:hover,
+.stats-tabs .fold-button:hover,
+.panel .menu-button:hover:not(:disabled) {
+  color: var(--bg);
+  background: var(--fg);
+}
+
+/* With the traits note in the row, the note takes the free space and the button sits after it. */
+.stats-note + .fold-button {
+  margin-left: 12px;
+}
+
+/* The folded side panel: the whole strip unfolds it; its label runs down the strip. */
+.panel.folded {
+  padding: 0;
+  overflow: hidden;
+}
+
+.panel .panel-unfold {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  height: 100%;
+  padding: 18px 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--fg);
+  background: none;
+  border: none;
+  cursor: pointer;
+}
+
+.panel .panel-unfold span {
+  writing-mode: vertical-rl;
+}
+
+.panel .panel-unfold:hover {
+  color: var(--bg);
+  background: var(--fg);
+}
+
+/* Charts folded: only the tab row is left, as a bar. */
+.stats.folded {
+  padding-bottom: 8px;
+}
+
+.stats.folded .stats-tabs {
+  margin-bottom: 0;
+}
+
+/* Tabs above the charts: Population | Traits. The active one is underlined in red. */
 .stats-tabs {
   display: flex;
-  gap: 2px;
+  gap: 4px;
   margin-bottom: 6px;
 }
 
 .stats-tabs button {
-  font: inherit;
-  font-size: 12px;
+  font-size: 13px;
+  font-weight: 600;
   color: var(--muted);
   background: none;
   border: none;
-  border-bottom: 2px solid transparent;
+  border-bottom: 3px solid transparent;
   padding: 2px 8px 4px;
   cursor: pointer;
 }
@@ -678,6 +848,7 @@ input[type='range']:focus-visible {
   height: 100dvh; /* dvh: the visible height, which changes as a phone's address bar hides */
   overflow: hidden;
   touch-action: manipulation; /* no double-tap zoom: taps select organisms */
+  background: var(--stage); /* the band above the canvas (portrait) matches the canvas's surround */
 }
 
 .app-narrow .sim-canvas {
@@ -708,25 +879,35 @@ input[type='range']:focus-visible {
   right: calc(env(safe-area-inset-right) + 10px);
   z-index: 3;
   display: flex;
-  gap: 8px;
+  gap: 0;
 }
 
+/* Square ink buttons, joined: play/pause and the menu. */
 .fab {
   display: grid;
   place-items: center;
   width: 44px; /* the minimum comfortable touch target */
   height: 44px;
   padding: 0;
-  color: var(--fg);
-  border: 1px solid #263443;
-  border-radius: 50%;
-  background: rgb(17 24 33 / 0.85);
-  backdrop-filter: blur(6px);
+  color: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius) 0 0 var(--radius);
+  background: var(--fg);
+  box-shadow: var(--shadow);
   cursor: pointer;
 }
 
+.fab + .fab {
+  color: var(--fg);
+  background: var(--surface);
+  border-color: var(--edge);
+  border-left: none;
+  border-radius: 0 var(--radius) var(--radius) 0;
+}
+
 .fab:active {
-  background: #213040;
+  color: var(--surface);
+  background: var(--accent);
 }
 
 .sheet {
@@ -736,10 +917,10 @@ input[type='range']:focus-visible {
   flex-direction: column;
   max-height: 62dvh; /* the rest of the height is the dish's */
   padding-bottom: env(safe-area-inset-bottom);
-  border-top: 1px solid #263443;
-  border-radius: 16px 16px 0 0;
-  background: #0e141b;
-  box-shadow: 0 -8px 24px rgb(0 0 0 / 0.4);
+  border-top: 1px solid var(--edge);
+  border-radius: calc(var(--radius) * 2) calc(var(--radius) * 2) 0 0;
+  background: var(--bg);
+  box-shadow: 0 -4px 18px rgb(40 36 25 / 0.12);
   animation: sheet-up 0.18s ease-out;
 }
 
@@ -765,15 +946,20 @@ input[type='range']:focus-visible {
   width: 100%;
   margin: 0;
   justify-content: space-between;
-  border: none;
-  background: none;
-  backdrop-filter: none;
-  padding: 0;
 }
 
 .sheet .speed {
   flex: 1;
-  padding: 0;
+  gap: 10px;
+  padding: 8px 12px 6px;
+}
+
+/* In the menu the bar is narrow, and the speed figure would take the slider's room, and change it:
+   "Paused" is much wider than "1×", so the slider (and its labels) jumped and squeezed with every
+   change. It isn't needed there: the bold label under the slider is the speed, and the floating
+   play / pause button shows when it's paused. (Screen readers get the value from the slider itself.) */
+.sheet .speed-value {
+  display: none;
 }
 
 .sheet .speed-track {
@@ -782,20 +968,34 @@ input[type='range']:focus-visible {
   min-width: 0;
 }
 
+.sheet .speed-labels span {
+  font-size: 10px;
+}
+
+.sheet .controls button {
+  padding: 0 14px;
+}
+
+/* The scenario's name: as wide as it needs, not the whole row. */
+.sheet .scenario select {
+  flex: 0 1 auto;
+  font-size: 18px;
+}
+
 .sheet-tabs {
   display: flex;
-  border-bottom: 1px solid #1e2a36;
+  border-bottom: 1px solid var(--line-soft);
   padding: 0 8px;
 }
 
 .sheet-tabs button {
   flex: 1;
-  font: inherit;
-  font-size: 13px;
+  font-size: 14px;
+  font-weight: 600;
   color: var(--muted);
   background: none;
   border: none;
-  border-bottom: 2px solid transparent;
+  border-bottom: 3px solid transparent;
   padding: 10px 4px;
 }
 
@@ -810,8 +1010,21 @@ input[type='range']:focus-visible {
   padding: 12px;
 }
 
-/* Panels reuse their desktop styles, minus the desktop placement. */
+/* Panels reuse their desktop styles, minus the desktop placement, and stay light: the sheet is a
+   page of its own, so the panel's inverted tokens are put back to the page's. */
 .sheet .panel {
+  color-scheme: light;
+  --bg: #f4f4f0;
+  --surface: #ffffff;
+  --fg: #111111;
+  --muted: #6b6b6b;
+  --line: #111111;
+  --line-soft: #d9d9d2;
+  --edge: rgb(17 17 17 / 0.14);
+  --well: #e4e4de;
+  --accent-ink: #c81e16;
+  --warn-ink: #9a5a0a;
+
   border: none;
   background: none;
   padding: 0;
@@ -866,9 +1079,9 @@ input[type='range']:focus-visible {
     padding-top: calc(env(safe-area-inset-top) + 54px);
     padding-right: env(safe-area-inset-right);
     border-top: none;
-    border-left: 1px solid #263443;
-    border-radius: 16px 0 0 16px;
-    box-shadow: -8px 0 24px rgb(0 0 0 / 0.4);
+    border-left: 1px solid var(--edge);
+    border-radius: calc(var(--radius) * 2) 0 0 calc(var(--radius) * 2);
+    box-shadow: -4px 0 18px rgb(40 36 25 / 0.12);
     animation-name: sheet-in;
   }
 }

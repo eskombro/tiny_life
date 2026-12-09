@@ -61,6 +61,7 @@ export function blend(a: Snapshot, b: Snapshot, t: number): Snapshot {
     out[rb + ORG.y] = lerp(ORG.y)
     const ha = a.organisms[ra + ORG.heading]
     out[rb + ORG.heading] = ha + angleDiff(b.organisms[rb + ORG.heading], ha) * t
+    out[rb + ORG.age] = lerp(ORG.age) // the young grow smoothly too, not in one-tick steps
   }
   return { ...b, organisms: out, food: a.food, foodCount: a.foodCount }
 }

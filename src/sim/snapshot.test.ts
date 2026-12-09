@@ -10,6 +10,7 @@ describe('takeSnapshot', () => {
     const snap = takeSnapshot(world)
 
     expect(snap.tick).toBe(world.tick)
+    expect(snap.maxAge).toBe(DEFAULT_CONFIG.maxAge)
     expect(snap.organismCount).toBe(world.organisms.length)
     expect(snap.organisms.length).toBe(world.organisms.length * ORG.stride)
 
@@ -25,6 +26,7 @@ describe('takeSnapshot', () => {
       expect(snap.organisms[row + ORG.vision]).toBe(o.traits.vision)
       expect(snap.organisms[row + ORG.hue]).toBe(o.traits.hue)
       expect(snap.organisms[row + ORG.reproductionThreshold]).toBe(o.traits.reproductionThreshold)
+      expect(snap.organisms[row + ORG.age]).toBe(o.age)
     })
   })
 

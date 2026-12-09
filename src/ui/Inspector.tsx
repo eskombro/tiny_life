@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { organismColor } from '../render/organismColor.ts'
 import { GENE_DEFS, GENE_NAMES, type GeneName } from '../sim/genome.ts'
 import type { Selection } from '../worker/protocol.ts'
 import type { SimulationClient } from './simulationClient.ts'
@@ -49,7 +50,7 @@ export function Inspector({ client }: { client: SimulationClient }) {
   return (
     <section className="inspector" aria-label={`Organism ${id}`}>
       <header className="inspector-header">
-        {details && <span className="swatch" style={{ background: `hsl(${details.traits.hue} 75% 62%)` }} />}
+        {details && <span className="swatch" style={{ background: organismColor(details.traits.hue) }} />}
         <h2>Organism #{id}</h2>
         <span className={alive ? 'status alive' : 'status dead'}>{alive ? 'alive' : 'died'}</span>
         <button type="button" className="close" onClick={() => client.select(null)} aria-label="Close (Escape)">
@@ -107,7 +108,7 @@ export function Inspector({ client }: { client: SimulationClient }) {
               max={1}
               text={formatTrait[name](details.traits[name])}
               hint={GENE_DEFS[name].description}
-              color={name === 'hue' ? `hsl(${details.traits.hue} 75% 62%)` : undefined}
+              color={name === 'hue' ? organismColor(details.traits.hue) : undefined}
             />
           ))}
         </>

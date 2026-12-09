@@ -20,6 +20,11 @@ import type { SimulationClient } from './simulationClient.ts'
  */
 export function SimulationCanvas({ client, rotate = false }: { client: SimulationClient; rotate?: boolean }) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
+  // Margin around the dish. Turned (a phone held upright), the dish is limited by the screen's narrow
+  // width, so every pixel of margin counts; a band above it is still kept for the HUD line, which
+  // matters once the menu is open and the dish is limited by height instead.
+  const padding = rotate ? 10 : 24
+  const headroom = rotate ? 20 : 0 // enough for the HUD line to clear the floating buttons
 
   useEffect(() => {
     const canvas = canvasRef.current
@@ -46,7 +51,7 @@ export function SimulationCanvas({ client, rotate = false }: { client: Simulatio
     const organismAt = (event: MouseEvent | PointerEvent): number | null => {
       const snap = shown
       if (!snap) return null
-      const viewport = fitWorld(canvas.clientWidth, canvas.clientHeight, snap.width, snap.height, { rotate })
+      const viewport = fitWorld(canvas.clientWidth, canvas.clientHeight, snap.width, snap.height, { rotate, padding, headroom })
       const p = screenToWorld(viewport, event.offsetX, event.offsetY)
       const touch = 'pointerType' in event && event.pointerType === 'touch'
       return findOrganismAt(snap, p.x, p.y, pickRadius(snap, viewport, touch ? PICK_REACH_TOUCH_PX : PICK_REACH_PX))
@@ -81,7 +86,7 @@ export function SimulationCanvas({ client, rotate = false }: { client: Simulatio
       if (snap) {
         const target = climateOf(snap.foodFactor)
         climate = climate === null ? target : easeClimate(climate, target, now - lastFrame)
-        const viewport = fitWorld(canvas.clientWidth, canvas.clientHeight, snap.width, snap.height, { rotate })
+        const viewport = fitWorld(canvas.clientWidth, canvas.clientHeight, snap.width, snap.height, { rotate, padding, headroom })
         drawWorld(ctx, snap, viewport, window.devicePixelRatio, { selectedId: client.selection?.id ?? null, climate, time: now })
       }
       lastFrame = now
@@ -97,7 +102,7 @@ export function SimulationCanvas({ client, rotate = false }: { client: Simulatio
       canvas.removeEventListener('pointerdown', onPointerDown)
       canvas.removeEventListener('mousemove', onMove)
     }
-  }, [client, rotate]) // turning the dish restarts the loop: a fresh playback, nothing else lost
+  }, [client, rotate, padding, headroom]) // turning the dish restarts the loop: a fresh playback, nothing else lost
 
   return <canvas ref={canvasRef} className="sim-canvas" />
 }

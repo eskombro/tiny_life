@@ -3,6 +3,7 @@ import type { SimConfig } from '../sim/config.ts'
 import { SCENARIOS, findScenario } from '../sim/scenarios.ts'
 import { Controls } from './Controls.tsx'
 import { EnvironmentPanel } from './EnvironmentPanel.tsx'
+import { CloseIcon, MenuIcon } from './icons.tsx'
 import { Inspector } from './Inspector.tsx'
 import { FloatingButtons, MobileMenu } from './MobileMenu.tsx'
 import { ScenarioPicker } from './ScenarioPicker.tsx'
@@ -12,6 +13,7 @@ import { randomSeed } from './seed.ts'
 import { SimulationClient } from './simulationClient.ts'
 import { useMediaQuery } from './useMediaQuery.ts'
 import { useSimControls } from './useSimControls.ts'
+import { useStoredFlag } from './useStoredFlag.ts'
 
 const FIRST_SCENARIO = SCENARIOS[0]
 
@@ -51,6 +53,9 @@ export function App() {
   const [menuSection, setMenuSection] = useState('charts')
   // useCallback: the same function every render, so the menu's Escape listener isn't re-attached each time.
   const closeMenu = useCallback(() => setMenuOpen(false), [])
+  // Desktop: the side panel and the charts fold away to give the dish more room (remembered).
+  const [panelFolded, setPanelFolded] = useStoredFlag('tinylife.panelFolded', false)
+  const [chartsFolded, setChartsFolded] = useStoredFlag('tinylife.chartsFolded', false)
 
   useEffect(() => {
     client.start(FIRST_SCENARIO.config, 1)
@@ -99,15 +104,33 @@ export function App() {
   }
 
   return (
-    <main className="app">
+    <main className={panelFolded ? 'app panel-folded' : 'app'}>
       <SimulationCanvas client={client} />
       <Inspector client={client} />
-      <Controls controls={controls} />
-      <StatsPanel client={client} />
-      <aside className="panel" aria-label="Scenario and environment">
-        {scenarioPicker}
-        {environment}
-      </aside>
+      <div className="stage-controls">
+        <Controls controls={controls} />
+      </div>
+      <StatsPanel client={client} folded={chartsFolded} onToggleFold={() => setChartsFolded(!chartsFolded)} />
+      {panelFolded ? (
+        // Folded: a thin strip; the whole strip is the button that unfolds it.
+        <aside className="panel folded" aria-label="Scenario and environment">
+          <button type="button" className="panel-unfold" onClick={() => setPanelFolded(false)} aria-expanded={false} aria-label="Open the menu: scenario and environment">
+            <MenuIcon />
+            <span aria-hidden="true">Tiny Life</span>
+          </button>
+        </aside>
+      ) : (
+        <aside className="panel" aria-label="Scenario and environment">
+          <div className="brand-row">
+            <h1 className="brand">Tiny Life</h1>
+            <button type="button" className="menu-button" onClick={() => setPanelFolded(true)} aria-expanded={true} aria-label="Close the menu: a bigger dish">
+              <CloseIcon />
+            </button>
+          </div>
+          {scenarioPicker}
+          {environment}
+        </aside>
+      )}
     </main>
   )
 }
