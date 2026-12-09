@@ -49,11 +49,22 @@ export interface SimConfig {
   /** Age (in ticks) at which an organism dies of old age. */
   maxAge: number
   /**
+   * The share of the lifespan (0–1) an organism spends growing up: before maturity × maxAge ticks it
+   * cannot split, whatever its energy. Also the age the renderer draws it fully grown (growth.ts), so
+   * the small ones on screen are exactly the ones that can't breed yet.
+   */
+  maturity: number
+  /**
    * Energy lost each time an organism reproduces, before the rest is split in half with its child.
    * A FIXED amount on purpose: it weighs more on low reproduction thresholds (10 of 40 = 25%) than
    * on high ones (10 of 200 = 5%), which makes the threshold a genuine trade-off.
    */
   reproductionCost: number
+  /**
+   * Ticks a parent rests where it is after splitting: no seeking, turning or moving (it still burns
+   * its base energy and ages). 0 = no rest. Breeding then costs time as well as energy.
+   */
+  breedingRest: number
   mutation: MutationParams
   /** Body radius of every organism, in world units. A pellet within this distance can be eaten. */
   organismRadius: number
@@ -92,7 +103,9 @@ export const DEFAULT_CONFIG: SimConfig = {
   foodGrowth: { kind: 'uniform', pelletsPerTick: 0.5 },
   initialEnergy: 100,
   maxAge: 3000,
+  maturity: 0.2,
   reproductionCost: 10,
+  breedingRest: 30,
   mutation: { rate: 0.2, size: 0.03 },
   organismRadius: 5,
   wanderTurn: 0.15,

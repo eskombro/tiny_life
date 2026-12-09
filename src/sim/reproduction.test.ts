@@ -16,6 +16,7 @@ function emptyWorld(overrides: Partial<SimConfig> = {}): World {
       initialPopulation: 0,
       initialFood: 0,
       foodGrowth: { kind: 'uniform', pelletsPerTick: 0 },
+      maturity: 0, // these tests are about splitting itself: any age may split (maturity has its own tests)
       ...overrides,
     },
     1,
@@ -30,6 +31,8 @@ function addOrganism(world: World, energy: number, age = 0): Organism {
     heading: 0,
     energy,
     age,
+    restTicks: 0,
+    lastSplitTick: -1,
     generation: 3,
     parentId: null,
     genes: GENES,
@@ -124,5 +127,83 @@ describe('evolution, end to end', () => {
     for (let i = 0; i < 6000; i++) step(world) // twice maxAge: the founders are all gone
     expect(world.organisms.length).toBeGreaterThan(0)
     expect(world.organisms.every((org) => org.generation > 0)).toBe(true)
+  })
+})
+
+describe('resting after a split (breedingRest)', () => {
+  it('keeps the parent where it is for exactly that many ticks, then lets it move', () => {
+    const world = emptyWorld({ breedingRest: 5 })
+    const parent = addOrganism(world, THRESHOLD + 10)
+    step(world) // moves one stride, then splits: the rest starts now
+    const where = { x: parent.x, y: parent.y }
+    expect(parent.restTicks).toBe(5)
+
+    for (let i = 0; i < 5; i++) {
+      step(world)
+      expect({ x: parent.x, y: parent.y }).toEqual(where)
+    }
+    step(world)
+    expect(Math.hypot(parent.x - where.x, parent.y - where.y)).toBeGreaterThan(0)
+  })
+
+  it('still burns its base energy and ages while resting, but no movement cost', () => {
+    const world = emptyWorld({ breedingRest: 5 })
+    const parent = addOrganism(world, THRESHOLD + 10)
+    step(world)
+    const { energy, age } = parent
+    step(world)
+    expect(parent.age).toBe(age + 1)
+    expect(parent.energy).toBeCloseTo(energy - energyBurned(parent.traits, 0, world.config.energy))
+  })
+
+  it('records the tick of the split on the parent only', () => {
+    const world = emptyWorld({ breedingRest: 5 })
+    const parent = addOrganism(world, THRESHOLD + 10)
+    const tick = world.tick
+    step(world)
+    expect(parent.lastSplitTick).toBe(tick)
+    expect(world.organisms[1].lastSplitTick).toBe(-1)
+  })
+
+  it('lets the child leave at once', () => {
+    const world = emptyWorld({ breedingRest: 5 })
+    addOrganism(world, THRESHOLD + 10)
+    step(world)
+    const child = world.organisms[1]
+    expect(child.restTicks).toBe(0)
+    const where = { x: child.x, y: child.y }
+    step(world)
+    expect(Math.hypot(child.x - where.x, child.y - where.y)).toBeGreaterThan(0)
+  })
+
+  it('does nothing when set to 0 (the old rule)', () => {
+    const world = emptyWorld({ breedingRest: 0 })
+    const parent = addOrganism(world, THRESHOLD + 10)
+    step(world)
+    const where = { x: parent.x, y: parent.y }
+    step(world)
+    expect(Math.hypot(parent.x - where.x, parent.y - where.y)).toBeGreaterThan(0)
+  })
+})
+
+describe('maturity: the young cannot split', () => {
+  const ADULT_AGE = 0.2 * DEFAULT_CONFIG.maxAge
+
+  it('does not split before maturity, even with energy to spare', () => {
+    const world = emptyWorld({ maturity: 0.2 })
+    addOrganism(world, THRESHOLD + 50, ADULT_AGE - 10)
+    step(world)
+    expect(world.organisms).toHaveLength(1)
+  })
+
+  it('splits as soon as it comes of age', () => {
+    const world = emptyWorld({ maturity: 0.2 })
+    const org = addOrganism(world, THRESHOLD + 50, ADULT_AGE - 3)
+    while (org.age < ADULT_AGE - 1) {
+      step(world)
+      expect(world.organisms).toHaveLength(1)
+    }
+    step(world) // ages to ADULT_AGE during this tick, then splits
+    expect(world.organisms).toHaveLength(2)
   })
 })

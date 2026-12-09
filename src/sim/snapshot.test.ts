@@ -28,6 +28,7 @@ describe('takeSnapshot', () => {
       expect(snap.organisms[row + ORG.reproductionThreshold]).toBe(o.traits.reproductionThreshold)
       expect(snap.organisms[row + ORG.age]).toBe(o.age)
       expect(snap.organisms[row + ORG.metabolism]).toBe(o.traits.metabolism)
+      expect(snap.organisms[row + ORG.lastSplit]).toBe(o.lastSplitTick)
     })
   })
 

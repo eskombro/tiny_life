@@ -29,6 +29,10 @@ export interface Organism {
   energy: number
   /** Ticks lived so far. */
   age: number
+  /** Ticks left resting after splitting (config.breedingRest): 0 = free to move. */
+  restTicks: number
+  /** The tick of its latest split, or -1 if it never split. Lets the renderer mark births (D35). */
+  lastSplitTick: number
   /** 0 for the initial population, parent's generation + 1 for offspring. */
   generation: number
   /** The parent's id, or null for the initial population. The basis for lineages later. */
@@ -118,7 +122,8 @@ export function createWorld(config: SimConfig, seed: number): World {
  * Advance the world by one tick. The order of operations is part of the rules:
  *   1. each organism, in array order:
  *        sense (nearest visible food) -> steer -> move -> bounce off walls -> eat -> burn energy -> age
- *        -> reproduce (newborns are set aside, not added yet)
+ *        -> reproduce, adults only (newborns are set aside, not added yet)
+ *      A parent resting after a split (restTicks > 0) skips sense to eat: it only burns and ages.
  *   2. remove the dead: out of energy, or too old
  *   3. add this tick's newborns at the end of the array (they act from the next tick)
  *   4. grow new food
@@ -133,6 +138,15 @@ export function step(world: World): void {
   const newborns: Organism[] = []
 
   for (const org of world.organisms) {
+    // Resting after a split: stays where it is. Pays for living (no distance), ages, and that's all.
+    // No RNG draw either: the rest is fully determined by the config.
+    if (org.restTicks > 0) {
+      org.restTicks--
+      org.energy -= energyBurned(org.traits, 0, config.energy)
+      org.age++
+      continue
+    }
+
     // Sense: the nearest pellet within vision, if any.
     const target = findNearestFood(world, org)
 
@@ -166,8 +180,11 @@ export function step(world: World): void {
     org.energy -= energyBurned(org.traits, distance, config.energy)
     org.age++
 
-    // Reproduce once energy reaches this organism's (inherited) threshold.
-    if (org.energy > 0 && org.energy >= org.traits.reproductionThreshold) newborns.push(reproduce(world, org))
+    // Reproduce once energy reaches this organism's (inherited) threshold, if it is an adult.
+    // A young one keeps building energy and splits as soon as it comes of age.
+    if (org.energy > 0 && org.energy >= org.traits.reproductionThreshold && isAdult(org, config)) {
+      newborns.push(reproduce(world, org))
+    }
   }
 
   // filter() keeps survivors in their original order: removal never reshuffles anyone.
@@ -307,6 +324,8 @@ function spawnInitialOrganism(world: World): Organism {
     heading: rng.range(0, 2 * Math.PI),
     energy: config.initialEnergy,
     age: rng.int(0, Math.floor(config.maxAge / 2)),
+    restTicks: 0,
+    lastSplitTick: -1,
     generation: 0,
     parentId: null,
     genes,
@@ -322,6 +341,8 @@ function spawnInitialOrganism(world: World): Organism {
 function reproduce(world: World, parent: Organism): Organism {
   const { rng, config } = world
   parent.energy = (parent.energy - config.reproductionCost) / 2
+  parent.restTicks = config.breedingRest
+  parent.lastSplitTick = world.tick
 
   const genes: Genes = mutate(parent.genes, rng, config.mutation)
   const angle = rng.range(0, 2 * Math.PI)
@@ -333,11 +354,18 @@ function reproduce(world: World, parent: Organism): Organism {
     heading: angle, // moving away from its parent
     energy: parent.energy,
     age: 0,
+    restTicks: 0, // the child leaves at once; only the parent rests
+    lastSplitTick: -1,
     generation: parent.generation + 1,
     parentId: parent.id,
     genes,
     traits: express(genes),
   }
+}
+
+/** Old enough to split (config.maturity, a share of the lifespan). */
+export function isAdult(org: Organism, config: SimConfig): boolean {
+  return org.age >= config.maturity * config.maxAge
 }
 
 /**

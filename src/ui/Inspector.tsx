@@ -95,8 +95,8 @@ export function Inspector({ client, lens = 'family' }: { client: SimulationClien
             label="Age"
             value={details.age}
             max={details.maxAge}
-            text={`${details.age} / ${details.maxAge}`}
-            hint="Dies of old age when full"
+            text={`${details.age} / ${details.maxAge}${details.age < details.adultAge ? ' · young' : ''}`}
+            hint={`Can split from age ${Math.round(details.adultAge)}; dies of old age when full`}
           />
 
           <h3>Genes</h3>

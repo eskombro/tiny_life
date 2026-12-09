@@ -87,8 +87,9 @@ export function drawWorld(
   dishPath(ctx, width, height, viewport.scale)
   ctx.clip()
   drawFood(ctx, snap, viewport.scale)
+  drawSplitRipples(ctx, snap, viewport.scale, lens) // under the bodies: a hint, never in the way
   for (let n = 0; n < snap.organismCount; n++) {
-    drawOrganism(ctx, snap.organisms, n * ORG.stride, snap.organismRadius, snap.maxAge, viewport.scale, time, lens)
+    drawOrganism(ctx, snap.organisms, n * ORG.stride, snap.organismRadius, snap.maxAge, snap.maturity, viewport.scale, time, lens)
   }
   if (selectedId !== null) drawSelection(ctx, snap, selectedId, viewport.scale)
   ctx.restore()
@@ -264,6 +265,7 @@ function drawOrganism(
   row: number,
   radius: number,
   maxAge: number,
+  maturity: number,
   scale: number,
   time: number,
   lens: Lens,
@@ -271,7 +273,7 @@ function drawOrganism(
   const x = orgs[row + ORG.x]
   const y = orgs[row + ORG.y]
   const speed = orgs[row + ORG.speed]
-  const r = radius * BODY_SCALE * growth(orgs[row + ORG.age], maxAge) // born small (growth.ts)
+  const r = radius * BODY_SCALE * growth(orgs[row + ORG.age], maxAge, maturity) // born small (growth.ts)
   const k = r / 11
   const phase = phaseOf(orgs[row + ORG.id])
 
@@ -333,6 +335,37 @@ function drawSelection(ctx: CanvasRenderingContext2D, snap: Snapshot, id: number
   ctx.lineWidth = 2.5 / scale
   ctx.strokeStyle = COLORS.selection
   ctx.stroke()
+}
+
+/** How long a split's ripple lasts, in ticks: about half a second at 1× (D35). */
+const RIPPLE_TICKS = 36
+
+/**
+ * The hint that an organism just split: one thin ring that spreads from its body and fades, like a
+ * drop landing on water. Very faint on purpose (it's a hint, not an event marker), in the organism's
+ * own colour under the current lens, and drawn under the bodies.
+ *
+ * Timed in simulation ticks, from the snapshot alone (ORG.lastSplit): no state on the page, and it
+ * keeps pace with everything else: at 8× it is over as quickly as the organisms move.
+ */
+function drawSplitRipples(ctx: CanvasRenderingContext2D, snap: Snapshot, scale: number, lens: Lens): void {
+  const orgs = snap.organisms
+  const body = snap.organismRadius * BODY_SCALE
+  ctx.lineWidth = 1.2 / scale
+  for (let n = 0; n < snap.organismCount; n++) {
+    const row = n * ORG.stride
+    const split = orgs[row + ORG.lastSplit]
+    if (split < 0) continue
+    const p = (snap.tick - split) / RIPPLE_TICKS // 0 at the split → 1 when gone
+    if (p < 0 || p >= 1) continue
+    const spread = 1 - (1 - p) ** 3 // fast at first, then slowing: an ease-out
+    ctx.globalAlpha = 0.3 * (1 - p) ** 2
+    ctx.strokeStyle = lensColor(lens, orgs, row)
+    ctx.beginPath()
+    ctx.arc(orgs[row + ORG.x], orgs[row + ORG.y], body * (1.1 + 1.9 * spread), 0, TAU)
+    ctx.stroke()
+  }
+  ctx.globalAlpha = 1
 }
 
 /** The row offset of the organism with this id, or null. */

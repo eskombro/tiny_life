@@ -41,6 +41,7 @@ describe('describeOrganism', () => {
       energy: org.energy,
       age: org.age,
       maxAge: DEFAULT_CONFIG.maxAge,
+      adultAge: DEFAULT_CONFIG.maturity * DEFAULT_CONFIG.maxAge,
       generation: org.generation,
       parentId: org.parentId,
       parentAlive: true,

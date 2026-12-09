@@ -35,4 +35,13 @@ describe('growth', () => {
     expect(growth(5000, MAX_AGE)).toBeCloseTo(OLD_SIZE)
     expect(growth(10, 0)).toBeCloseTo(OLD_SIZE)
   })
+
+  it('follows the world’s maturity: fully grown exactly when it may split', () => {
+    expect(growth(0.4 * MAX_AGE, MAX_AGE, 0.4)).toBeCloseTo(1)
+    expect(growth(0.2 * MAX_AGE, MAX_AGE, 0.4)).toBeLessThan(1)
+  })
+
+  it('draws adults from birth when there is no childhood', () => {
+    expect(growth(0, MAX_AGE, 0)).toBeCloseTo(1)
+  })
 })

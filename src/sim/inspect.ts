@@ -18,6 +18,8 @@ export interface OrganismDetails {
   age: number
   /** The world's lifespan (maxAge), so the UI can show age as a fraction of a life. */
   maxAge: number
+  /** The age (ticks) from which it can split (config.maturity × maxAge). */
+  adultAge: number
   generation: number
   parentId: number | null
   /** Is the parent still alive (so the UI can offer to jump to it)? */
@@ -50,6 +52,7 @@ export function describeOrganism(world: World, org: Organism): OrganismDetails {
     energy: org.energy,
     age: org.age,
     maxAge: world.config.maxAge,
+    adultAge: world.config.maturity * world.config.maxAge,
     generation: org.generation,
     parentId: org.parentId,
     parentAlive,

@@ -12,7 +12,8 @@ interface SliderDef {
   step: number
   get: (c: SimConfig) => number
   set: (c: SimConfig, value: number) => SimConfig
-  format: (value: number) => string
+  /** The value as shown; gets the whole config for values that depend on another (e.g. ages). */
+  format: (value: number, config: SimConfig) => string
   /** One line shown on hover: what it does. */
   help: string
 }
@@ -74,6 +75,16 @@ const SECTIONS: Section[] = [
         help: 'Age at which an organism dies of old age.',
       },
       {
+        label: 'Adult at',
+        min: 0,
+        max: 0.5,
+        step: 0.05,
+        get: (c) => c.maturity,
+        set: (c, v) => ({ ...c, maturity: v }),
+        format: (v, c) => `${Math.round(v * 100)}% · ${Math.round(v * c.maxAge)} ticks`,
+        help: 'Share of the lifespan spent growing up: the young (drawn small) cannot split yet.',
+      },
+      {
         label: 'Birth cost',
         min: 0,
         max: 50,
@@ -82,6 +93,16 @@ const SECTIONS: Section[] = [
         set: (c, v) => ({ ...c, reproductionCost: v }),
         format: (v) => `${v}`,
         help: 'Energy lost each time an organism splits in two.',
+      },
+      {
+        label: 'Rest after birth',
+        min: 0,
+        max: 120,
+        step: 5,
+        get: (c) => c.breedingRest,
+        set: (c, v) => ({ ...c, breedingRest: v }),
+        format: (v) => `${v} ticks`,
+        help: 'How long a parent stays put after splitting, before it moves on.',
       },
     ],
   },
@@ -174,7 +195,7 @@ export function EnvironmentPanel(props: {
             return (
               <label key={def.label} className="setting" title={def.help}>
                 <span className="setting-label">{def.label}</span>
-                <span className={changed ? 'setting-value changed' : 'setting-value'}>{def.format(value)}</span>
+                <span className={changed ? 'setting-value changed' : 'setting-value'}>{def.format(value, config)}</span>
                 <input
                   type="range"
                   min={def.min}

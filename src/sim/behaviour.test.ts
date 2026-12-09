@@ -23,6 +23,8 @@ function addOrganism(world: World, x: number, y: number, heading = 0): Organism 
     heading,
     energy: 50, // below the threshold even after a meal, so these scenes never reproduce
     age: 0,
+    restTicks: 0,
+    lastSplitTick: -1,
     generation: 0,
     parentId: null,
     genes: MID_GENES,

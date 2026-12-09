@@ -810,3 +810,80 @@ The worker never knows which lens is on: nothing here can change a result.
 
 **Also: the charts start folded.** A first visit now opens on the dish and the controls; the charts
 are one click away (the tab row stays). A visitor's own choice is still remembered (D28).
+
+## D34 — Parents rest after splitting (an experiment)
+
+**Context.** Splitting happened mid-stride: parent and child just drifted apart. We wanted to see
+births, and to try making breeding cost time as well as energy.
+
+**Decision.** `config.breedingRest` (default 30 ticks, half a second at 1×; slider "Rest after birth",
+0–120): after a split the parent stays where it is for that many ticks. It skips sense, steer, move
+and eat; it still pays its base energy (no distance cost) and ages. No RNG draw while resting, so the
+rest is fully set by the config. The child leaves at once, heading away. 0 restores the old rule.
+
+**Measured** (10 seeds, 15,000 ticks, Balanced; mean over seeds):
+
+| Rest | Population | Breeding threshold | Speed |
+|---|---|---|---|
+| 0 | 54 | 137 | 2.04 |
+| 30 | 50 | 131 | 2.07 |
+| 90 | 52 | 138 | 2.25 |
+
+The prediction (a time cost would favour breeding less often, i.e. higher thresholds) is **not
+confirmed**: threshold differences are within the noise between seeds. The one hint is speed rising
+at long rests (time lost resting made up by moving faster?), which would need more seeds to trust.
+So at 30 ticks the rest is mostly a visible event, not a strong selective force.
+
+## D35 — A faint ripple marks each split
+
+**Context.** With parents resting after a split (D34), births became visible, but the moment itself
+still passed unnoticed among dozens of organisms.
+
+**Decision.** When an organism splits, one thin ring spreads from it and fades (≈ 36 ticks: half a
+second at 1×), like a drop landing on water. Deliberately faint (at most 30% opacity, fading as it
+grows), in the organism's own colour under the current lens, drawn under the bodies so it never hides
+one.
+
+- **The simulation records when, not how it looks:** each organism keeps `lastSplitTick` (-1 if it
+  never split), and the snapshot carries it (`ORG.lastSplit`, stride 13). The renderer computes the
+  ripple from the snapshot alone (`snap.tick − lastSplit`): no state on the page, nothing to keep in
+  sync, and it works with any rest (D34), 0 included.
+- **Timed in ticks, not real time:** it keeps pace with everything else, so at 8× it is over as quickly
+  as the organisms move, and paused it holds still.
+
+**Rejected.** Detecting births on the page by comparing snapshots (a new id appearing): snapshots skip
+ticks at high speed, the child has already moved away from where the split happened, and the page
+would need its own memory of what it has seen.
+
+## D36 — The young cannot split (maturity)
+
+**Context.** Organisms were drawn growing up (D30), but that was presentation only: a newborn could
+split straight away, so tiny organisms visibly bred.
+
+**Decision.** `config.maturity` (default 0.2, slider "Adult at", 0–50% of life): an organism cannot
+split before `maturity × maxAge` ticks (600 by default), whatever its energy. It keeps feeding,
+so it often comes of age above its threshold and splits at once.
+
+- **One boundary, owned by the simulation.** The renderer's childhood (growth.ts) used its own
+  constant; it now draws with the snapshot's `maturity`, so "drawn small" and "can't breed yet" are
+  the same thing on screen, and the slider moves both. A drawing-only rule (D30) became a simulation
+  rule, so its source of truth moved into the config.
+- **A share of the lifespan, not ticks**, as the drawing already was: a longer-lived world simply has
+  longer childhoods.
+- The inspector's Age reads "· young" until then, and its hint gives the age it can split from.
+
+**Measured** (10 seeds, 15,000 ticks, Balanced, rest 30; mean over seeds):
+
+| Maturity | Population | Generation reached | Breeding threshold | Speed |
+|---|---|---|---|---|
+| 0 | 50 | 19 | 131 | 2.07 |
+| 0.2 | 59 | 13 | 130 | 1.93 |
+| 0.4 | 58 | 10 | 117 | 1.94 |
+
+- **Evolution slows down**: a third fewer generations at 0.2, half at 0.4. Each generation is one
+  round of mutation and selection, so traits drift and adapt more slowly: a real cost for watching
+  evolution, worth knowing when choosing the default.
+- **Larger populations**: fewer, later births mean less crowding for food.
+- **Lower thresholds at 0.4** (117 vs ~130): the young bank energy while they wait, so a high
+  threshold no longer buys anything; cheap early splitting is what's left. Plausible, but at 10 seeds
+  a hint, not a result.
