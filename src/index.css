@@ -35,3 +35,146 @@ body,
   width: 100%;
   height: 100%;
 }
+
+/* Canvas on top, taking all the space left; the control bar below it, so it never covers the dish. */
+.app {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.app .sim-canvas {
+  flex: 1;
+  min-height: 0; /* let the canvas shrink: flex items default to their content's size */
+}
+
+.controls {
+  margin-bottom: 16px;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 8px;
+  border: 1px solid #1e2a36;
+  border-radius: 12px;
+  background: rgb(17 24 33 / 0.85);
+  backdrop-filter: blur(6px);
+}
+
+.controls button {
+  font: inherit;
+  font-size: 13px;
+  color: var(--fg);
+  background: #18222d;
+  border: 1px solid #263443;
+  border-radius: 8px;
+  padding: 6px 12px;
+  cursor: pointer;
+  font-variant-numeric: tabular-nums;
+}
+
+.controls button:hover:not(:disabled) {
+  background: #213040;
+}
+
+.controls button:disabled {
+  color: var(--muted);
+  opacity: 0.5;
+  cursor: default;
+}
+
+.controls button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+/*
+ * Speed slider. We style the thumb ourselves so its width is known (--thumb): the browser moves the
+ * thumb's centre from thumb/2 to (width - thumb/2), so each notch label is placed with the same formula.
+ */
+.speed {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 6px;
+}
+
+.speed-value {
+  min-width: 52px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  color: var(--accent);
+}
+
+.speed-track {
+  --thumb: 14px;
+  position: relative;
+  width: 220px;
+  padding-bottom: 16px; /* room for the labels */
+}
+
+.speed-track input[type='range'] {
+  display: block;
+  width: 100%;
+  margin: 0;
+  height: 18px;
+  background: transparent;
+  appearance: none;
+  cursor: pointer;
+}
+
+.speed-track input[type='range']::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 2px;
+  background: #263443;
+}
+
+.speed-track input[type='range']::-moz-range-track {
+  height: 4px;
+  border-radius: 2px;
+  background: #263443;
+}
+
+.speed-track input[type='range']::-webkit-slider-thumb {
+  appearance: none;
+  width: var(--thumb);
+  height: var(--thumb);
+  margin-top: -5px; /* centre on the 4px track (WebKit aligns the thumb's top with the track's) */
+  border-radius: 50%;
+  border: none;
+  background: var(--accent);
+}
+
+.speed-track input[type='range']::-moz-range-thumb {
+  width: var(--thumb);
+  height: var(--thumb);
+  border-radius: 50%;
+  border: none;
+  background: var(--accent);
+}
+
+.speed-track input[type='range']:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+
+.speed-labels span {
+  position: absolute;
+  bottom: 0;
+  left: calc(var(--thumb) / 2 + (100% - var(--thumb)) * var(--pos));
+  transform: translateX(-50%);
+  font-size: 11px;
+  line-height: 1;
+  color: var(--muted);
+  cursor: pointer;
+  user-select: none;
+}
+
+.speed-labels span:hover {
+  color: var(--fg);
+}
+
+.speed-labels span.active {
+  color: var(--accent);
+}

@@ -41,6 +41,8 @@ export const FOOD = {
 } as const
 
 export interface Snapshot {
+  /** Which world this is a picture of (see World.seed). */
+  seed: number
   tick: number
   width: number
   height: number
@@ -84,6 +86,7 @@ export function takeSnapshot(world: World): Snapshot {
   }
 
   return {
+    seed: world.seed,
     tick: world.tick,
     width: config.width,
     height: config.height,

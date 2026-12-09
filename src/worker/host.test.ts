@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { DEFAULT_CONFIG, type SimConfig } from '../sim/config.ts'
 import { takeSnapshot } from '../sim/snapshot.ts'
 import { createWorld, step } from '../sim/world.ts'
-import { MAX_TICKS_PER_ADVANCE, SimulationHost, TICKS_PER_SECOND } from './host.ts'
-import { transferables, type FromWorker } from './protocol.ts'
+import { MAX_TICKS_PER_ADVANCE, SimulationHost } from './host.ts'
+import { TICKS_PER_SECOND, transferables, type FromWorker } from './protocol.ts'
 
 /** Ask the host for a snapshot, failing the test if it doesn't send one. */
 function snapshotOf(host: SimulationHost): FromWorker {
@@ -28,7 +28,7 @@ describe('SimulationHost', () => {
     const host = new SimulationHost()
     expect(host.handle({ type: 'init', config: DEFAULT_CONFIG, seed: 5 })).toBeNull() // init needs no reply
     const reply = snapshotOf(host)
-    expect(reply.seed).toBe(5)
+    expect(reply.snapshot.seed).toBe(5)
     expect(reply.snapshot.tick).toBe(0)
     expect(reply.snapshot.organismCount).toBe(DEFAULT_CONFIG.initialPopulation)
   })
@@ -72,11 +72,70 @@ describe('SimulationHost', () => {
 
     let t = 0
     host.advance(t)
-    for (let i = 0; i < 100 && snapshotOf(host).seed === 10; i++) host.advance((t += 1000 / 60))
+    for (let i = 0; i < 100 && snapshotOf(host).snapshot.seed === 10; i++) host.advance((t += 1000 / 60))
 
     const reply = snapshotOf(host)
-    expect(reply.seed).toBe(11)
+    expect(reply.snapshot.seed).toBe(11)
     expect(reply.snapshot.organismCount).toBe(doomed.initialPopulation) // a fresh population
+  })
+})
+
+describe('SimulationHost controls', () => {
+  /** A host with a world, whose clock has already seen time 0. */
+  function startedHost(): SimulationHost {
+    const host = new SimulationHost()
+    host.handle({ type: 'init', config: DEFAULT_CONFIG, seed: 1 })
+    host.advance(0)
+    return host
+  }
+  const tickOf = (host: SimulationHost) => snapshotOf(host).snapshot.tick
+
+  it('runs no ticks while paused', () => {
+    const host = startedHost()
+    host.handle({ type: 'setPaused', paused: true })
+    for (let t = 0; t <= 2000; t += 10) expect(host.advance(t)).toBe(0)
+    expect(tickOf(host)).toBe(0)
+  })
+
+  it('resumes smoothly: the paused time is not owed afterwards', () => {
+    const host = startedHost()
+    host.handle({ type: 'setPaused', paused: true })
+    for (let t = 0; t <= 5000; t += 10) host.advance(t) // 5 s paused
+    host.handle({ type: 'setPaused', paused: false })
+    expect(host.advance(5010)).toBeLessThanOrEqual(1) // 10 ms later: at most one tick, no burst
+  })
+
+  it('runs exactly one tick on stepOnce, even while paused', () => {
+    const host = startedHost()
+    host.handle({ type: 'setPaused', paused: true })
+    host.handle({ type: 'stepOnce' })
+    host.handle({ type: 'stepOnce' })
+    expect(tickOf(host)).toBe(2)
+  })
+
+  it('runs ticksPerSecond ticks per second after setSpeed, including fast speeds', () => {
+    for (const ticksPerSecond of [30, 120, 480]) {
+      const host = new SimulationHost()
+      host.handle({ type: 'init', config: DEFAULT_CONFIG, seed: 1 })
+      host.handle({ type: 'setSpeed', ticksPerSecond })
+      expect(runFor(host, 2, 10)).toBe(2 * ticksPerSecond)
+    }
+  })
+
+  it('rejects a speed of zero or less (pausing is a separate message)', () => {
+    const host = startedHost()
+    expect(() => host.handle({ type: 'setSpeed', ticksPerSecond: 0 })).toThrow(RangeError)
+    expect(() => host.handle({ type: 'setSpeed', ticksPerSecond: -60 })).toThrow(RangeError)
+  })
+
+  it('init replaces the world but keeps the pause state', () => {
+    const host = startedHost()
+    host.handle({ type: 'setPaused', paused: true })
+    host.handle({ type: 'init', config: DEFAULT_CONFIG, seed: 99 })
+    host.advance(1000)
+    const { snapshot } = snapshotOf(host)
+    expect(snapshot.seed).toBe(99)
+    expect(snapshot.tick).toBe(0) // still paused
   })
 })
 

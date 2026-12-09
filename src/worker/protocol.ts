@@ -21,16 +21,23 @@
 import type { SimConfig } from '../sim/config.ts'
 import type { Snapshot } from '../sim/snapshot.ts'
 
+/** Normal speed, in simulation ticks per real second. Speed controls are multiples of it. */
+export const TICKS_PER_SECOND = 60
+
 /** Page → worker. */
 export type ToWorker =
+  /** Create a new world (at startup, and for "reset"). Keeps the pause state and speed. */
   | { type: 'init'; config: SimConfig; seed: number }
   | { type: 'requestSnapshot' }
+  | { type: 'setPaused'; paused: boolean }
+  /** Simulation ticks per real second (TICKS_PER_SECOND = normal). Must be > 0: pausing is separate. */
+  | { type: 'setSpeed'; ticksPerSecond: number }
+  /** Run exactly one tick, typically while paused. */
+  | { type: 'stepOnce' }
 
-/** Worker → page. */
+/** Worker → page. The seed is in the snapshot (it changes when an extinct world restarts). */
 export type FromWorker = {
   type: 'snapshot'
-  /** The seed of the world this snapshot comes from (it changes when an extinct world restarts). */
-  seed: number
   snapshot: Snapshot
 }
 

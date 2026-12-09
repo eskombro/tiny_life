@@ -269,3 +269,33 @@ the threads talk only through `postMessage`, which copies data, or *transfers* A
 `SimulationCanvas` only sends messages and draws. The engine is bundled only into the worker
 (`dist/assets/simulation.worker-*.js`, ~7 KB). Check: blocking the main thread for 3 s froze the
 picture, but the tick counter jumped from 499 to 696 afterwards, so the simulation kept running.
+
+## D15 — UI controls: one client object, event handlers send commands
+
+**Context.** Step 5 adds controls (pause, step, speed, reset). Both the canvas and the controls must
+talk to the same worker, and React state must stay consistent with what the worker is doing.
+
+**Decision.**
+- `ui/simulationClient.ts` (`SimulationClient`) wraps the Worker: `send()`, `requestSnapshot()` (one
+  in flight), `latest`. `App` creates it once (`useState(() => new SimulationClient())`); an effect
+  calls `start()` / `stop()`, so StrictMode's double mount never leaks a worker.
+- Each control's event handler both updates React state and sends the message; no effect watches
+  state to send messages. The worker is the source of truth for the simulation, React only for what
+  the buttons show.
+- Pause is separate from speed (`setSpeed` must be > 0). While paused the host still reads the clock
+  and discards the ticks, so resuming doesn't trigger a catch-up burst. The per-call tick cap grows
+  with speed (≈1/6 s of ticks), so 8× isn't throttled.
+- The UI shows speed as one slider whose first notch is 0 (paused): 0, ½×, 1×, 2×, 4×, 8×, 16×. It is
+  only a presentation: notch 0 sends `setPaused(true)`, any other notch `setSpeed` + `setPaused(false)`.
+  Step pauses first. Space toggles between 0 and the last non-zero notch.
+- Mouse clicks don't focus the buttons (`mousedown` → `preventDefault`), otherwise Space would press
+  the last clicked button (Step, or Reset!) instead of pausing. Tab-focused buttons behave normally.
+- `World.seed` is shown in the HUD; reset picks a random seed in the UI (allowed: not the engine).
+- Shared constants of the protocol (`TICKS_PER_SECOND`) live in `protocol.ts`, not `host.ts`, so the
+  page depends on the contract, not on the worker's implementation.
+
+**Consequences.**
++ Adding a control = one message type + one `case` in the host + one handler; TypeScript's `never`
+  check flags a message the host forgot.
+− If the worker restarts (StrictMode in dev), its pause/speed reset while the buttons keep their
+  state. Harmless at mount; to fix if `start()` is ever called at another time.

@@ -1,7 +1,7 @@
 /**
  * Everything the simulation Worker does, as a plain class that knows nothing about Workers.
  *
- * The worker file itself (step 4.3) is a few lines of glue: it forwards incoming messages to
+ * The worker file (simulation.worker.ts) is a few lines of glue: it forwards incoming messages to
  * `handle()`, calls `advance()` on a timer, and posts back whatever `handle()` returns.
  * Keeping the logic here means it can be tested in Node, without a browser or a real thread:
  * the same reason src/sim stays pure.
@@ -10,28 +10,38 @@
 import { takeSnapshot } from '../sim/snapshot.ts'
 import { createWorld, step, type World } from '../sim/world.ts'
 import { FixedStepClock } from './clock.ts'
-import type { FromWorker, ToWorker } from './protocol.ts'
+import { TICKS_PER_SECOND, type FromWorker, type ToWorker } from './protocol.ts'
 
-export const TICKS_PER_SECOND = 60
-/** Cap on ticks per advance() call, so a stalled timer never triggers a huge catch-up burst. */
+/**
+ * Cap on ticks per advance() call at normal speed, so a stalled timer never triggers a huge
+ * catch-up burst. At higher speeds the cap grows with the speed (see setSpeed).
+ */
 export const MAX_TICKS_PER_ADVANCE = 10
 
 export class SimulationHost {
   private world: World | null = null
-  private seed = 0
+  private paused = false
   private readonly clock = new FixedStepClock(TICKS_PER_SECOND, MAX_TICKS_PER_ADVANCE)
 
   /** React to one message from the page. Returns the reply to post back, if any. */
   handle(msg: ToWorker): FromWorker | null {
     switch (msg.type) {
       case 'init':
-        this.seed = msg.seed
         this.world = createWorld(msg.config, msg.seed)
         return null
       case 'requestSnapshot':
         // Messages arrive in the order they were sent, so 'init' always comes first in practice.
         if (!this.world) return null
-        return { type: 'snapshot', seed: this.seed, snapshot: takeSnapshot(this.world) }
+        return { type: 'snapshot', snapshot: takeSnapshot(this.world) }
+      case 'setPaused':
+        this.paused = msg.paused
+        return null
+      case 'setSpeed':
+        this.setSpeed(msg.ticksPerSecond)
+        return null
+      case 'stepOnce':
+        this.run(1)
+        return null
       default: {
         const unhandled: never = msg
         throw new Error(`Unknown message: ${JSON.stringify(unhandled)}`)
@@ -44,12 +54,26 @@ export class SimulationHost {
    * Returns the number of ticks run.
    */
   advance(now: number): number {
+    // Ask the clock even while paused, and throw the answer away: otherwise the clock would count
+    // the whole pause as time owed, and resuming would start with a burst of catch-up ticks.
     const ticks = this.clock.advance(now)
+    if (this.paused) return 0
+    return this.run(ticks)
+  }
+
+  private setSpeed(ticksPerSecond: number): void {
+    if (!(ticksPerSecond > 0)) throw new RangeError(`ticksPerSecond must be > 0, got ${ticksPerSecond}`)
+    this.clock.ticksPerSecond = ticksPerSecond
+    // Allow catching up on ~1/6 s of ticks per call, so fast speeds aren't throttled by the cap.
+    this.clock.maxTicksPerFrame = Math.max(MAX_TICKS_PER_ADVANCE, Math.ceil(ticksPerSecond / 6))
+  }
+
+  private run(ticks: number): number {
     if (!this.world) return 0
     for (let i = 0; i < ticks; i++) step(this.world)
 
     // If the population dies out, start a fresh world with the next seed.
-    if (this.world.organisms.length === 0) this.world = createWorld(this.world.config, ++this.seed)
+    if (this.world.organisms.length === 0) this.world = createWorld(this.world.config, this.world.seed + 1)
     return ticks
   }
 }

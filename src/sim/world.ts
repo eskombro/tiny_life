@@ -46,6 +46,8 @@ export interface Food {
 
 export interface World {
   config: SimConfig
+  /** The seed this world was created from: with `config`, all it takes to reproduce the run. */
+  seed: number
   /** Simulation time. The only clock the engine knows (D3). */
   tick: number
   /** The world's single source of randomness. */
@@ -65,6 +67,7 @@ export interface World {
 export function createWorld(config: SimConfig, seed: number): World {
   const world: World = {
     config,
+    seed,
     tick: 0,
     rng: Rng.fromSeed(seed),
     nextId: 1,
