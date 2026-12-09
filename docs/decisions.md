@@ -140,3 +140,24 @@ gain per meal = pelletEnergy × √metabolism
 **Consequences.**
 + Famine and abundance scenarios should evolve visibly different populations.
 + Changing the shape of a cost is a config change, not a code change.
+
+## D10 — Fixed-timestep clock; React mounts the canvas, plain code draws it
+
+**Context.** `requestAnimationFrame` fires at the display's refresh rate (60 Hz, 120 Hz on recent Macs…).
+Driving the simulation one tick per frame would make its speed depend on the screen. Separately,
+routing 60+ frames per second through React state would re-render components for nothing.
+
+**Decision.**
+- `src/ui/clock.ts` accumulates real elapsed time and converts it into whole ticks at a target rate
+  (`ticksPerSecond`, the future speed control), with a per-frame cap that drops the backlog after stalls
+  (hidden tab, slow device) instead of freezing to catch up.
+- React only creates the `<canvas>` and starts/stops the loop in a `useEffect` (with a cleanup, which
+  StrictMode checks by mounting twice in development). Each frame is plain TypeScript calling `drawWorld`.
+- The renderer draws in world units through a single canvas transform (world → CSS px → device px,
+  including `devicePixelRatio` for sharp Retina output).
+
+**Consequences.**
++ Same simulation speed on any display; determinism untouched (the engine still only sees whole ticks).
++ No React overhead per frame.
+− Anything React shows about the live simulation (stats, inspector) must be pulled at a low rate,
+  not pushed every frame. To be designed in step 5.

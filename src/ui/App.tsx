@@ -1,12 +1,10 @@
-/**
- * Root component. For now just a placeholder shell: the canvas and controls
- * arrive in steps 2 and 5.
- */
+import { SimulationCanvas } from './SimulationCanvas.tsx'
+
+/** Root component. Controls and panels will sit around the canvas in step 5. */
 export function App() {
   return (
     <main className="app">
-      <h1>Tiny Life</h1>
-      <p>An ecosystem is about to be born.</p>
+      <SimulationCanvas />
     </main>
   )
 }
