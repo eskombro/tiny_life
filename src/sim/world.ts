@@ -119,9 +119,15 @@ export function createWorld(config: SimConfig, seed: number): World {
 }
 
 /**
+ * The shortest stride while turning towards food, as a share of the full one: what's left when the
+ * pellet is beside or behind (D40). Not zero, so an organism pivots on a small circle, never on the spot.
+ */
+const MIN_TURNING_STRIDE = 0.1
+
+/**
  * Advance the world by one tick. The order of operations is part of the rules:
  *   1. each organism, in array order:
- *        sense (nearest visible food) -> steer -> move -> bounce off walls -> eat -> burn energy -> age
+ *        sense (nearest visible food) -> steer (slowing to turn) -> move -> bounce off walls -> eat -> burn energy -> age
  *        -> reproduce, adults only (newborns are set aside, not added yet)
  *      A parent resting after a split (restTicks > 0) skips sense to eat: it only burns and ages.
  *   2. remove the dead: out of energy, or too old
@@ -155,8 +161,14 @@ export function step(world: World): void {
     if (target) {
       const dx = target.x - org.x
       const dy = target.y - org.y
-      const turn = angleDiff(Math.atan2(dy, dx), org.heading)
-      org.heading += clamp(turn, -config.maxTurn, config.maxTurn)
+      const bearing = Math.atan2(dy, dx)
+      org.heading += clamp(angleDiff(bearing, org.heading), -config.maxTurn, config.maxTurn)
+      // Slow down to turn (D40): the further the pellet still is off the new heading, the shorter the
+      // stride (cosine: full ahead, nearly nothing beside or behind). Without this a fast organism's
+      // turning circle (speed / maxTurn, up to 12 units) is wider than its reach (organismRadius), so a
+      // pellet beside it could only be circled, never reached.
+      const offCourse = Math.abs(angleDiff(bearing, org.heading))
+      distance *= Math.max(MIN_TURNING_STRIDE, Math.cos(offCourse))
       // Don't overshoot: if the pellet is closer than a full stride, only cover the remaining distance.
       distance = Math.min(distance, Math.hypot(dx, dy))
     } else {

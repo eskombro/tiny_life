@@ -68,6 +68,33 @@ describe('seeking food', () => {
     expect(world.food).toEqual([far]) // the near one was eaten first
     expect(world.food).not.toContain(near)
   })
+
+  it('slows down to turn: full stride straight ahead, a short one when the pellet is beside it', () => {
+    const ahead = emptyWorld()
+    const straight = addOrganism(ahead, 500, 350, 0)
+    addFood(ahead, 560, 350)
+    step(ahead)
+    expect(straight.x - 500).toBeCloseTo(straight.traits.speed)
+
+    const beside = emptyWorld()
+    const turning = addOrganism(beside, 500, 350, 0)
+    addFood(beside, 500, 350 - 40) // 90° off its heading
+    step(beside)
+    const stride = Math.hypot(turning.x - 500, turning.y - 350)
+    expect(stride).toBeCloseTo(turning.traits.speed * Math.cos(Math.PI / 2 - DEFAULT_CONFIG.maxTurn))
+  })
+
+  it('a fast organism reaches a pellet right beside it instead of circling it (D40)', () => {
+    const world = emptyWorld()
+    const fast = { ...MID_GENES, speed: 1 } // the fastest: its turning circle is 12 units, its reach 5
+    const org = addOrganism(world, 500, 350, 0)
+    org.genes = fast
+    org.traits = express(fast)
+    addFood(world, 500, 350 - 8) // beside it, inside its full-speed turning circle
+    while (world.food.length === 1 && world.tick < 40) step(world)
+    expect(world.food).toHaveLength(0)
+    expect(world.tick).toBeLessThan(15) // pivots and eats; a loop would take ~25 ticks
+  })
 })
 
 describe('eating', () => {

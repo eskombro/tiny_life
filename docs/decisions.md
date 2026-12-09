@@ -968,3 +968,36 @@ slider (New world) still goes from 1 to 300.
 - **Fewer founders, less variety.** The starting gene pool is 8 random genomes instead of 60, so
   early evolution works from less variation; mutation adds it back over generations.
 - The share image (og-image/card.ts) keeps 60, so it shows a full dish and stays the same picture.
+
+## D40 — Organisms slow down to turn
+
+**Problem:** organisms were often seen circling a pellet without ever eating it. The cause was
+geometry. Steering turns at most `maxTurn` (0.25 rad) a tick, then moves a full stride, so every
+organism has a smallest turning circle of radius speed / maxTurn: 2 units at speed 0.5, 12 at
+speed 3. It eats only within `organismRadius` (5). A pellet beside a fast organism, inside its
+turning circle, could only be circled. It happened most right after a meal, when the next pellet
+of a cluster lies beside the organism: with clusters dropped by hand, fast organisms looped on 4.3%
+of those approaches (0.4% otherwise).
+
+**Decision:** while steering towards food, the stride shrinks with how far the pellet still is off
+the new heading: `stride × max(0.1, cos(angle off))`. Straight ahead, full speed; beside or behind,
+a tenth of a stride, so the organism pivots on a small circle, inside its reach.
+
+- **Why this and not turning by distance** (the same turning circle at any speed): that would make
+  fast organisms as agile as slow ones, removing a cost of speed. Slowing down keeps a cost
+  (time lost braking) but takes away the outright failure. It's also what animals do.
+- **Measured** (5 seeds, 6,000 ticks; a "loop" is 25+ ticks wasted against a straight dash):
+
+  | Case                              | Fast organisms looping, before → after |
+  | --------------------------------- | -------------------------------------- |
+  | Hand-fed clusters, right after a meal | 4.3% → 0.0%                        |
+  | Hand-fed clusters, fresh approach | 0.4% → 0.0%                            |
+  | Default world                     | 0.5% → 0.0%                            |
+
+- **Effect on evolution** (10 seeds, 15,000 ticks, before → after): in Balanced, speed evolves
+  higher (2.14 → 2.34), since speed no longer costs missed meals near food; population 48 → 46,
+  breeding threshold 129 → 141. In Scarcity, speed is unchanged (2.03 → 2.01); threshold 134 → 143.
+  No extinctions either way.
+- **Runs change:** a seed grows a different world than before this rule.
+- `MIN_TURNING_STRIDE` (0.1) is a constant in world.ts, not a setting: it fixes a flaw rather
+  than being a knob worth exploring.
