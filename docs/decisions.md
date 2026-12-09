@@ -715,18 +715,28 @@ births were easy to miss.
 simulation and to evolution. Possible later, as a deliberate experiment, not as a side effect of a
 visual change.
 
-## D31 — Feeding the dish by hand
+## D31 — Feeding the dish by hand, and a tool palette
 
-A click (or tap) on empty space in the dish drops a small cluster of pellets there (`dropFood` in
-sim/world.ts: 5 pellets within 12 world units, on a sunflower spiral).
+A small palette over the dish's top-left corner (ToolPicker.tsx) chooses what a click on the dish does:
+
+- **Select** (the pointer, key V): click an organism to inspect it; empty space deselects.
+- **Feed** (three pellets, key F): click anywhere in the dish to drop a small cluster of food there.
+  Organisms are not selected in this mode, and the current selection is kept.
+
+Two explicit modes rather than "organism → select, empty → feed": the pick reach around organisms is
+generous (render/picking.ts), so in a crowded dish an implicit rule made food hard to drop, and it
+littered food each time the user only meant to deselect.
+
+The cluster (`dropFood` in sim/world.ts):
 
 - **It's a simulation command, not a drawing trick.** The page sends `dropFood { x, y }` in world
   units; the worker adds real pellets, which organisms see and eat like any other.
-- **The cluster's turn comes from the world's RNG**, so a drop is part of the run: the same drops at
-  the same ticks give the same run.
+- **Every cluster is different:** 2 to 4 pellets, each placed at random within 9 world units of the
+  click and at least 4 from the others (so they never merge into one dot).
+- **The draws come from the world's RNG**, so a drop is part of the run: the same drops at the same
+  ticks give the same run.
 - **Hand-dropped food ignores `maxFood`.** The cap limits what grows on its own; a click that did
   nothing because the dish happened to be full would look broken.
-- **Organisms still win the click.** A click within reach of an organism selects it (render/picking.ts),
-  so food lands only where nobody is close. Clicking empty space also still deselects.
-- The cursor becomes a crosshair over empty dish, a pointer over organisms, and stays the default
-  arrow in the margin, where clicks drop nothing.
+- The cursor says what a click will do: a crosshair over the dish when feeding, a pointer over an
+  organism when selecting, the default arrow otherwise.
+- The tool lives in the page (App state), not the worker: it changes nothing in the world until used.
