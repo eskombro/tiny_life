@@ -23,7 +23,7 @@
  */
 
 import { angleDiff } from '../sim/math.ts'
-import { ORG, type Snapshot } from '../sim/snapshot.ts'
+import { ORG, PRED, type Snapshot } from '../sim/snapshot.ts'
 
 /**
  * How far behind the newest snapshot playback runs, in ticks, at a given speed. It must be more than
@@ -37,33 +37,60 @@ export function playbackDelay(ticksPerSecond: number): number {
 /**
  * The world between snapshots `a` and `b`, a fraction `t` (0–1) of the way from a to b.
  *
- * Organisms are matched by id, walking both snapshots at once (rows are in ascending id order, see
- * snapshot.ts). The result has b's organisms:
- *   - in both: position and heading blended (heading the short way round: 350° → 10° goes through 0°);
- *   - only in b (born since a): shown where they are in b;
- *   - only in a (died since a): not shown.
- * Food comes from a: a pellet eaten between a and b stays until the organism eating it gets there.
- * Everything else (tick, counts, HUD text) comes from b.
+ * Organisms and predators are each matched by id (see blendRows). Food comes from a: a pellet eaten
+ * between a and b stays until the organism eating it gets there. Everything else (tick, counts,
+ * HUD text) comes from b.
  */
 export function blend(a: Snapshot, b: Snapshot, t: number): Snapshot {
-  const S = ORG.stride
-  const out = b.organisms.slice() // b's rows; positions get overwritten below
+  const organisms = blendRows(a.organisms, a.organismCount, b.organisms, b.organismCount, ORG, t, [ORG.age]) // the young grow smoothly too
+  const predators = blendRows(a.predators, a.predatorCount, b.predators, b.predatorCount, PRED, t, [])
+  return { ...b, organisms, predators, food: a.food, foodCount: a.foodCount }
+}
+
+/** The columns blendRows needs: where id, position and heading are in a row, and the row's length. */
+interface MoverColumns {
+  id: number
+  x: number
+  y: number
+  heading: number
+  stride: number
+}
+
+/**
+ * Rows of movers (organisms or predators) part of the way from a to b, matched by id, walking both
+ * at once (rows are in ascending id order, see snapshot.ts). The result has b's rows:
+ *   - in both: position, heading (the short way round: 350° → 10° goes through 0°) and the `extra`
+ *     columns blended;
+ *   - only in b (born or added since a): shown where they are in b;
+ *   - only in a (died or eaten since a): not shown.
+ */
+function blendRows(
+  aRows: Float64Array<ArrayBuffer>,
+  aCount: number,
+  bRows: Float64Array<ArrayBuffer>,
+  bCount: number,
+  cols: MoverColumns,
+  t: number,
+  extra: number[],
+): Float64Array<ArrayBuffer> {
+  const S = cols.stride
+  const out = bRows.slice() // b's rows; positions get overwritten below
   let i = 0 // row in a
-  for (let n = 0; n < b.organismCount; n++) {
-    const id = b.organisms[n * S + ORG.id]
-    while (i < a.organismCount && a.organisms[i * S + ORG.id] < id) i++ // skip those who died
-    if (i >= a.organismCount || a.organisms[i * S + ORG.id] !== id) continue // born since a: keep b's row
+  for (let n = 0; n < bCount; n++) {
+    const id = bRows[n * S + cols.id]
+    while (i < aCount && aRows[i * S + cols.id] < id) i++ // skip those gone since a
+    if (i >= aCount || aRows[i * S + cols.id] !== id) continue // new since a: keep b's row
 
     const ra = i * S
     const rb = n * S
-    const lerp = (field: number) => a.organisms[ra + field] + (b.organisms[rb + field] - a.organisms[ra + field]) * t
-    out[rb + ORG.x] = lerp(ORG.x)
-    out[rb + ORG.y] = lerp(ORG.y)
-    const ha = a.organisms[ra + ORG.heading]
-    out[rb + ORG.heading] = ha + angleDiff(b.organisms[rb + ORG.heading], ha) * t
-    out[rb + ORG.age] = lerp(ORG.age) // the young grow smoothly too, not in one-tick steps
+    const lerp = (field: number) => aRows[ra + field] + (bRows[rb + field] - aRows[ra + field]) * t
+    out[rb + cols.x] = lerp(cols.x)
+    out[rb + cols.y] = lerp(cols.y)
+    const ha = aRows[ra + cols.heading]
+    out[rb + cols.heading] = ha + angleDiff(bRows[rb + cols.heading], ha) * t
+    for (const field of extra) out[rb + field] = lerp(field)
   }
-  return { ...b, organisms: out, food: a.food, foodCount: a.foodCount }
+  return out
 }
 
 /** How many snapshots to keep at most. Playback only ever needs the two around it, plus what's ahead. */

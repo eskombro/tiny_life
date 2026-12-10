@@ -5,7 +5,7 @@ import { express, type Genes } from './genome.ts'
 import { createWorld, step, type Organism, type World } from './world.ts'
 
 /** threshold gene 0.5 -> reproductionThreshold 120 */
-const GENES: Genes = { speed: 0.5, vision: 0.5, metabolism: 0.5, reproductionThreshold: 0.5, hue: 0.5 }
+const GENES: Genes = { speed: 0.5, vision: 0.5, metabolism: 0.5, reproductionThreshold: 0.5, caution: 0.5, hue: 0.5 }
 const THRESHOLD = express(GENES).reproductionThreshold
 
 /** An empty world without food or growth: only the organisms we add, and only reproduction can happen. */

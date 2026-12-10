@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { DEFAULT_CONFIG } from './config.ts'
-import { FOOD, ORG, takeSnapshot } from './snapshot.ts'
+import { addPredator } from './predators.ts'
+import { FOOD, ORG, PRED, takeSnapshot } from './snapshot.ts'
 import { createWorld, step } from './world.ts'
 
 describe('takeSnapshot', () => {
@@ -30,6 +31,22 @@ describe('takeSnapshot', () => {
       expect(snap.organisms[row + ORG.metabolism]).toBe(o.traits.metabolism)
       expect(snap.organisms[row + ORG.lastSplit]).toBe(o.lastSplitTick)
     })
+  })
+
+  it('copies every predator, with its fullness capped at 1 and whether it is digesting', () => {
+    const world = createWorld(DEFAULT_CONFIG, 1)
+    const hungry = addPredator(world, 100, 200)
+    const fed = addPredator(world, 300, 400)
+    hungry.energy = DEFAULT_CONFIG.predator.initialEnergy / 4
+    fed.energy = DEFAULT_CONFIG.predator.initialEnergy * 3
+    fed.restTicks = 5
+    const snap = takeSnapshot(world)
+
+    expect(snap.predatorCount).toBe(2)
+    expect(snap.predatorRadius).toBe(DEFAULT_CONFIG.predator.radius)
+    const row = (n: number) => Array.from(snap.predators.subarray(n * PRED.stride, (n + 1) * PRED.stride))
+    expect(row(0)).toEqual([hungry.id, 100, 200, hungry.heading, 0.25, 0])
+    expect(row(1)).toEqual([fed.id, 300, 400, fed.heading, 1, 1])
   })
 
   it('copies food positions (to Float32 precision)', () => {

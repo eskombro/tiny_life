@@ -24,3 +24,5 @@ export const FeedIcon = () =>
       <circle cx="8.8" cy="14" r="2.3" />
     </>,
   )
+/** A dark dart, like the predators on the dish: the predator tool. */
+export const PredatorIcon = () => icon(<path d="M18 10 Q12.5 5 4 4.5 L7 10 L4 15.5 Q12.5 15 18 10z" />)

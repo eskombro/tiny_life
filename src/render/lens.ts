@@ -40,6 +40,7 @@ export const LENSES: LensDef[] = [
   { id: 'vision', label: 'Vision', description: 'Colour by vision: darker sees further.', low: 'near', high: 'far', decimals: 0 },
   { id: 'metabolism', label: 'Metabolism', description: 'Colour by metabolism: darker burns energy faster.', low: 'thrifty', high: 'hungry', decimals: 1 },
   { id: 'reproductionThreshold', label: 'Breeding', description: 'Colour by breeding threshold: darker waits for more energy before dividing.', low: 'early', high: 'late', decimals: 0 },
+  { id: 'caution', label: 'Caution', description: 'Colour by caution: darker flees predators from further away.', low: 'bold', high: 'wary', decimals: 2 },
 ]
 
 export const isLens = (value: string): value is Lens => LENSES.some((l) => l.id === value)
@@ -50,21 +51,23 @@ const COLUMN: Record<TraitLens, number> = {
   vision: ORG.vision,
   metabolism: ORG.metabolism,
   reproductionThreshold: ORG.reproductionThreshold,
+  caution: ORG.caution,
 }
 
 /**
  * One ramp per trait, pale to dark, so each trait has its own colour: speed blue, vision green,
- * metabolism amber (warm: burning energy), breeding violet. Only one lens shows at a time, so the
+ * metabolism amber (warm: burning energy), breeding violet, caution teal. Only one lens shows at a time, so the
  * ramps never need telling apart from each other; each must only work on its own, on the white dish:
  *   - one hue, lightness falling in even steps (built in OKLCH: L 0.75 → 0.33, hue fixed);
  *   - the pale end still clears 2:1 contrast against white, so the palest organism stands out;
- * all four checked with the palette validator. None is red: red is the selection's (D27).
+ * all checked with the palette validator (caution's ramp only by its pale end's contrast so far). None is red: red is the selection's (D27).
  */
 const RAMP_STOPS: Record<TraitLens, string[]> = {
   speed: ['#73b1ff', '#4895f3', '#2c7bd7', '#0761bb', '#004a93', '#01346b'],
   vision: ['#2fc183', '#0aa76e', '#028d5c', '#04734b', '#005b3a', '#01442a'],
   metabolism: ['#f99c2b', '#da8302', '#b86e07', '#975904', '#774602', '#593301'],
   reproductionThreshold: ['#b59aff', '#9f76fa', '#865bdd', '#6e40c1', '#5823a5', '#410185'],
+  caution: ['#4fb8c9', '#2a9fb3', '#13879a', '#076f80', '#035867', '#01414d'],
 }
 
 /** How many shades each ramp is cut into: far more than an eye tells apart on a small body. */

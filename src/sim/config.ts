@@ -49,11 +49,46 @@ export type FoodGrowth =
       spreadRadius: number
     }
 
+/**
+ * Predators: hunters of organisms. Every predator is the same: no genes, so these numbers are the
+ * whole of what a predator is. They eat organisms, never pellets. They breed like organisms (split
+ * in two once they have enough energy), but far more slowly.
+ */
+export interface PredatorParams {
+  /** Full stride per tick, in world units (organisms' speed trait spans 0.5–3). */
+  speed: number
+  /** How far it sees organisms, in world units. */
+  vision: number
+  /** Body radius. It catches an organism whose body touches its own (radius + organismRadius). */
+  radius: number
+  /** Energy a hand-added predator starts with. Also "full" for drawing: a hungry predator fades. */
+  initialEnergy: number
+  /** Energy burned every tick, moving or not. initialEnergy / upkeep = ticks it lasts without a catch. */
+  upkeep: number
+  /** Energy gained from each organism caught. */
+  energyPerCatch: number
+  /**
+   * Ticks it rests after a catch, digesting: no hunting, no moving. Caps how fast one predator can
+   * empty the dish (at most one catch per digestTicks), and gives prey nearby a moment to get away.
+   */
+  digestTicks: number
+  /** Age (in ticks) at which a predator dies of old age. */
+  maxAge: number
+  /** Age (in ticks) before which a predator cannot split, however well fed. */
+  maturity: number
+  /** Energy needed to split. Well above initialEnergy: several catches must be saved up first. */
+  breedThreshold: number
+  /** Energy lost in each split, before the rest is shared equally with the child. */
+  breedCost: number
+}
+
 export interface SimConfig {
   /** World size in world units. Organisms bounce off the edges. */
   width: number
   height: number
   initialPopulation: number
+  /** Predators placed at random when a world is created (more can be added by hand). 0 = none. */
+  initialPredators: number
   initialFood: number
   /** Food stops growing at this many pellets. */
   maxFood: number
@@ -87,6 +122,7 @@ export interface SimConfig {
   /** Maximum heading change per tick when steering towards food, in radians. */
   maxTurn: number
   energy: EnergyParams
+  predator: PredatorParams
   /**
    * Scheduled events, sorted by tick. Only read when a world is created (like initialPopulation):
    * a new world replays it from the start. Part of the config so that seed + config reproduce a
@@ -112,6 +148,7 @@ export const DEFAULT_CONFIG: SimConfig = {
   width: 1000,
   height: 700,
   initialPopulation: 8,
+  initialPredators: 0,
   initialFood: 200,
   maxFood: 300,
   foodGrowth: { kind: 'uniform', pelletsPerTick: 0.5 },
@@ -131,6 +168,19 @@ export const DEFAULT_CONFIG: SimConfig = {
     visionCost: 0.001,
     visionExponent: 1,
     pelletEnergy: 30,
+  },
+  predator: {
+    speed: 2,
+    vision: 90,
+    radius: 7,
+    initialEnergy: 100,
+    upkeep: 0.1,
+    energyPerCatch: 40,
+    digestTicks: 120,
+    maxAge: 6000,
+    maturity: 1500,
+    breedThreshold: 300,
+    breedCost: 40,
   },
   timeline: [],
 }

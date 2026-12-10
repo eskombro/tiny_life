@@ -63,6 +63,18 @@ export const SCENARIOS: Scenario[] = [
     },
   },
   {
+    id: 'predators',
+    name: 'Predators',
+    description:
+      'Balanced, with three predators from the start. Prey flee once a predator comes within their caution: watch speed and caution. Predators breed, far more slowly than prey: watch them boom and bust, and often die out (add more with the predator tool).',
+    config: {
+      ...DEFAULT_CONFIG,
+      // Measured before predators bred (20 seeds, 6,000 ticks): even 4 from tick 0 never wiped out the
+      // founders. With breeding (10 seeds, 30,000 ticks): predators died out in 8, prey in 1.
+      initialPredators: 3,
+    },
+  },
+  {
     id: 'famine',
     name: 'Famine',
     description:

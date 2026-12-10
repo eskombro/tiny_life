@@ -4,7 +4,7 @@ import { DOT_WIDTH, SEPARATOR, layoutHud, type HudInput } from './hud.ts'
 /** A fake font: every character 6 px wide, so widths are easy to reason about. */
 const measure = (text: string) => text.length * 6
 
-const BASE: HudInput = { tick: 12345, organismCount: 214, foodCount: 612, seed: 8812, eventLabel: null, foodFactor: 1 }
+const BASE: HudInput = { tick: 12345, organismCount: 214, predatorCount: 0, foodCount: 612, seed: 8812, eventLabel: null, foodFactor: 1 }
 const width = (line: { text: string; event: string }) =>
   measure(line.text) + (line.event ? DOT_WIDTH + measure(line.event) : 0)
 
@@ -13,6 +13,21 @@ describe('layoutHud', () => {
     const line = layoutHud(BASE, 2000, measure)
     expect(line.text).toBe(['tick 12,345', '214 organisms', '612 food', 'seed 8812'].join(SEPARATOR))
     expect(line.event).toBe('')
+  })
+
+  it('shows predators after the organisms while there are any, in the singular for one', () => {
+    const parts = (predatorCount: number) => layoutHud({ ...BASE, predatorCount }, 2000, measure).text.split(SEPARATOR)
+    expect(parts(3)).toEqual(['tick 12,345', '214 organisms', '3 predators', '612 food', 'seed 8812'])
+    expect(parts(1)[2]).toBe('1 predator')
+    expect(parts(0)).toEqual(['tick 12,345', '214 organisms', '612 food', 'seed 8812'])
+  })
+
+  it('drops predators after the food, before the organisms', () => {
+    const line = (w: number) => layoutHud({ ...BASE, predatorCount: 3 }, w, measure).text.split(SEPARATOR)
+    const widths = [2000, 1000, 400, 330, 260, 200, 100]
+    const lengths = widths.map((w) => line(w).length)
+    expect([...new Set(lengths)]).toEqual([5, 4, 3, 2, 1]) // every step down the list, none skipped
+    expect(line(330)).toEqual(['tick 12,345', '214 organisms', '3 predators'])
   })
 
   it('drops the seed, then the food, then the organisms', () => {

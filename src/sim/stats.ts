@@ -13,7 +13,7 @@ import type { World } from './world.ts'
  * Hue is left out on purpose: it has no effect on survival (a neutral marker), and it's an angle,
  * so an ordinary mean is meaningless (the mean of 350° and 10° is 180°, the opposite colour).
  */
-export const TRACKED_TRAITS = ['speed', 'vision', 'metabolism', 'reproductionThreshold'] as const satisfies readonly GeneName[]
+export const TRACKED_TRAITS = ['speed', 'vision', 'metabolism', 'reproductionThreshold', 'caution'] as const satisfies readonly GeneName[]
 export type TrackedTrait = (typeof TRACKED_TRAITS)[number]
 
 /** Column offsets within one stats row. `stride` is the row length. */
@@ -23,19 +23,23 @@ export const STAT = {
   populationMin: 1,
   populationMax: 2,
   food: 3,
+  /** Predators alive (a mean, once rows are merged: see History). */
+  predators: 4,
   /** The timeline's food multiplier (1 without events). Lets charts shade famine or winter periods. */
-  foodFactor: 4,
+  foodFactor: 5,
   /** Mean generation of the living: how many births separate them, on average, from the founders. */
-  generation: 5,
-  speed: 6,
-  speedSd: 7,
-  vision: 8,
-  visionSd: 9,
-  metabolism: 10,
-  metabolismSd: 11,
-  reproductionThreshold: 12,
-  reproductionThresholdSd: 13,
-  stride: 14,
+  generation: 6,
+  speed: 7,
+  speedSd: 8,
+  vision: 9,
+  visionSd: 10,
+  metabolism: 11,
+  metabolismSd: 12,
+  reproductionThreshold: 13,
+  reproductionThresholdSd: 14,
+  caution: 15,
+  cautionSd: 16,
+  stride: 17,
 } as const
 
 export type StatName = Exclude<keyof typeof STAT, 'stride'>
@@ -53,6 +57,7 @@ export function measure(world: World, out: Float64Array): void {
   out[STAT.populationMin] = n
   out[STAT.populationMax] = n
   out[STAT.food] = world.food.length
+  out[STAT.predators] = world.predators.length
   out[STAT.foodFactor] = world.foodFactor
 
   let generations = 0

@@ -8,7 +8,7 @@ import { energyFromPellet } from './energy.ts'
 import { express, type Genes } from './genome.ts'
 import { createWorld, placeFood, step, type Organism, type World } from './world.ts'
 
-const MID_GENES: Genes = { speed: 0.5, vision: 0.5, metabolism: 0.5, reproductionThreshold: 0.5, hue: 0.5 }
+const MID_GENES: Genes = { speed: 0.5, vision: 0.5, metabolism: 0.5, reproductionThreshold: 0.5, caution: 0.5, hue: 0.5 }
 
 function emptyWorld(): World {
   const noGrowth = { kind: 'uniform', pelletsPerTick: 0 } as const

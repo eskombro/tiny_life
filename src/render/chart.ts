@@ -15,6 +15,11 @@
  *     │   0 ──────────┴──────────┴───────────── │  baseline
  *     │     0        5k        10k        15k   │  x labels (ticks)
  *     └────────────────────────────────────────┘
+ *
+ * A series can be put on a second scale, on the right (axis: 'right'): for something counted in
+ * far smaller numbers than the rest (3 predators beside 200 pellets). The right labels take that
+ * series' colour, so it's clear which line they belong to, and draw no gridlines: the gridlines are
+ * the left scale's, and a second set that doesn't line up would be noise.
  */
 
 import { toneColor, toneOf } from './climate.ts'
@@ -29,6 +34,8 @@ export interface ChartSeries {
   high?: ArrayLike<number>
   /** How to write a value in the readout. Default: rounded to a whole number. */
   format?: (v: number) => string
+  /** Which scale the series is drawn against. Default 'left'. */
+  axis?: 'left' | 'right'
 }
 
 /** A shaded period, e.g. a famine. Coloured by its climate (see climate.ts): cool if scarce, warm if plentiful. */
@@ -46,8 +53,8 @@ export interface ChartData {
   series: ChartSeries[]
   bands: ChartBand[]
   /**
-   * A fixed y range, e.g. a trait's full possible range. Without it, y goes from 0 to a round
-   * number above the highest value, and grows with the data.
+   * A fixed y range for the left scale, e.g. a trait's full possible range. Without it, y goes from 0
+   * to a round number above the highest value, and grows with the data. (The right scale always grows.)
    */
   yRange?: readonly [number, number]
 }
@@ -77,13 +84,22 @@ export const CHART_COLORS = {
 
 const FONT = '11px system-ui, -apple-system, "Segoe UI", sans-serif'
 const MARGIN = { left: 38, right: 10, top: 16, bottom: 20 }
+/** The right margin when there is a right scale: room for its labels. */
+const RIGHT_SCALE_MARGIN = 30
 
-/** The plot area for a canvas of the given CSS size: room is left for the axis labels. */
-export function plotArea(width: number, height: number): PlotArea {
+/** Whether any series is drawn against the right scale. */
+export const hasRightScale = (data: ChartData): boolean => data.series.some((s) => s.axis === 'right')
+
+/**
+ * The plot area for a canvas of the given CSS size: room is left for the axis labels (on the right
+ * too, if the chart has a right scale).
+ */
+export function plotArea(width: number, height: number, rightScale = false): PlotArea {
+  const right = rightScale ? RIGHT_SCALE_MARGIN : MARGIN.right
   return {
     left: MARGIN.left,
     top: MARGIN.top,
-    width: Math.max(1, width - MARGIN.left - MARGIN.right),
+    width: Math.max(1, width - MARGIN.left - right),
     height: Math.max(1, height - MARGIN.top - MARGIN.bottom),
   }
 }
@@ -146,23 +162,26 @@ export function xDomain(data: ChartData): number {
 }
 
 /**
- * The y axis: the fixed range if the data has one, otherwise from 0 to a round number above every
- * value (and every range high) of every series.
+ * A y axis, left or right: the fixed range if the data has one (left only), otherwise from 0 to a
+ * round number above every value (and every range high) of the series drawn against that side.
  */
-export function yAxis(data: ChartData, plotHeight: number): YAxis {
+export function yAxis(data: ChartData, plotHeight: number, side: 'left' | 'right' = 'left'): YAxis {
   const maxTicks = Math.max(2, Math.floor(plotHeight / 30))
-  if (data.yRange) {
+  if (data.yRange && side === 'left') {
     const [min, max] = data.yRange
     return { min, max, ticks: niceTicksWithin(min, max, maxTicks) }
   }
   let max = 0
   for (const s of data.series) {
+    if ((s.axis ?? 'left') !== side) continue
     for (const arr of [s.values, s.high]) {
       if (!arr) continue
       for (let i = 0; i < arr.length; i++) if (arr[i] > max) max = arr[i]
     }
   }
-  const ticks = niceTicks(max, maxTicks)
+  // The right scale gets headroom: it holds small counts that often sit flat at their highest
+  // (3 predators for thousands of ticks), and a line on the top edge reads as the chart's frame.
+  const ticks = niceTicks(side === 'right' ? max * 1.2 : max, maxTicks)
   return { min: 0, max: ticks[ticks.length - 1], ticks }
 }
 
@@ -183,11 +202,17 @@ export function drawChart(
   ctx.font = FONT
   ctx.textBaseline = 'middle'
 
-  const area = plotArea(width, height)
+  const rightScale = hasRightScale(data)
+  const area = plotArea(width, height, rightScale)
   const xMax = xDomain(data)
   const axis = yAxis(data, area.height)
+  const right = rightScale ? yAxis(data, area.height, 'right') : null
   const px = (x: number) => area.left + (x / xMax) * area.width
-  const py = (y: number) => area.top + area.height - ((y - axis.min) / (axis.max - axis.min)) * area.height
+  const scaleY = (a: YAxis) => (y: number) => area.top + area.height - ((y - a.min) / (a.max - a.min)) * area.height
+  const py = scaleY(axis)
+  const pyRight = right ? scaleY(right) : py
+  /** The y scale a series is drawn against. */
+  const pyOf = (s: ChartSeries) => (s.axis === 'right' ? pyRight : py)
 
   // Event bands, behind everything, each labelled at its top-left if the label fits.
   for (const band of data.bands) {
@@ -225,6 +250,14 @@ export function drawChart(
   }
   hairline(Math.round(py(axis.min)) + 0.5, CHART_COLORS.baseline)
 
+  // The right scale's labels, in the colour of the (first) series drawn against it.
+  if (right) {
+    const rightLabel = tickFormatter(right.max)
+    ctx.textAlign = 'left'
+    ctx.fillStyle = data.series.find((s) => s.axis === 'right')!.color
+    for (const t of right.ticks) ctx.fillText(rightLabel(t), area.left + area.width + 6, Math.round(pyRight(t)) + 0.5)
+  }
+
   // X labels, under the baseline. Ticks are simulation ticks.
   const xt = niceTicks(xMax, Math.max(2, Math.floor(area.width / 70)))
   const xLabel = tickFormatter(xt[xt.length - 1])
@@ -238,8 +271,8 @@ export function drawChart(
   ctx.beginPath()
   ctx.rect(area.left, area.top - 2, area.width, area.height + 4)
   ctx.clip()
-  for (const s of data.series) if (s.low && s.high) drawRange(ctx, data.x, s.low, s.high, s.color, px, py)
-  for (const s of data.series) drawLine(ctx, data.x, s.values, s.color, px, py)
+  for (const s of data.series) if (s.low && s.high) drawRange(ctx, data.x, s.low, s.high, s.color, px, pyOf(s))
+  for (const s of data.series) drawLine(ctx, data.x, s.values, s.color, px, pyOf(s))
   ctx.restore()
 
   // Hover: a crosshair at the point, and a dot on each series, ringed with the surface colour.
@@ -255,7 +288,7 @@ export function drawChart(
       const v = s.values[hover]
       if (Number.isNaN(v)) continue
       ctx.beginPath()
-      ctx.arc(x, py(v), 4, 0, 2 * Math.PI)
+      ctx.arc(x, pyOf(s)(v), 4, 0, 2 * Math.PI)
       ctx.fillStyle = s.color
       ctx.fill()
       ctx.lineWidth = 2

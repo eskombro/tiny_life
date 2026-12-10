@@ -18,6 +18,7 @@ import { traitColor } from './lens.ts'
 export const SERIES_COLORS = {
   organisms: '#8b6cf2',
   food: '#23a36f',
+  predators: '#d4720b', // orange: apart from both, and not the selection's red. (Not yet run through the validator.)
 } as const
 
 /** One column of the history (e.g. STAT.population), as an array with one value per row. */
@@ -48,7 +49,13 @@ export function eventBands(history: HistoryData, end: number): ChartBand[] {
   return bands
 }
 
-/** Population (with its min–max range) and food over the whole run. */
+/** Whether any predator was alive at any point of the run: if never, the chart leaves the line out. */
+function hasPredators(history: HistoryData): boolean {
+  for (let i = 0; i < history.length; i++) if (history.rows[i * STAT.stride + STAT.predators] > 0) return true
+  return false
+}
+
+/** Population (with its min–max range), food and, once there have been any, predators over the whole run. */
 export function populationChart(history: HistoryData): ChartData {
   const x = rowTicks(history)
   const end = x.length > 0 ? x[x.length - 1] : 0
@@ -63,6 +70,7 @@ export function populationChart(history: HistoryData): ChartData {
         high: column(history, 'populationMax'),
       },
       { label: 'Food', color: SERIES_COLORS.food, values: column(history, 'food') },
+      ...(hasPredators(history) ? [{ label: 'Predators', color: SERIES_COLORS.predators, values: column(history, 'predators'), axis: 'right' as const }] : []),
     ],
     bands: eventBands(history, end),
   }
@@ -74,6 +82,7 @@ const TRAIT_LABELS: Record<TrackedTrait, { title: string; unit: string; decimals
   vision: { title: 'Vision', unit: 'radius', decimals: 0 },
   metabolism: { title: 'Metabolism', unit: 'energy burn ×', decimals: 2 },
   reproductionThreshold: { title: 'Reproduction threshold', unit: 'energy', decimals: 0 },
+  caution: { title: 'Caution', unit: 'flees within this share of vision', decimals: 2 },
 }
 
 export interface TraitChart {

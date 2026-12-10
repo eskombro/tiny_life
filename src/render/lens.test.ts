@@ -66,7 +66,7 @@ describe('lensColor', () => {
   })
 
   it('agrees with the colour from traits (the inspector’s swatch matches the dish)', () => {
-    const traits = { speed: GENE_DEFS.speed.max, vision: 50, metabolism: 1, reproductionThreshold: 100, hue: 40 }
+    const traits = { speed: GENE_DEFS.speed.max, vision: 50, metabolism: 1, reproductionThreshold: 100, caution: 0.5, hue: 40 }
     expect(lensColorOfTraits('speed', traits)).toBe(lensColor('speed', orgs, ORG.stride))
     expect(lensColorOfTraits('family', traits)).toBe(organismColor(40))
   })

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { nearestIndex, niceTicks, niceTicksWithin, tickFormatter, yAxis, type ChartData } from './chart.ts'
+import { hasRightScale, nearestIndex, niceTicks, niceTicksWithin, plotArea, tickFormatter, yAxis, type ChartData } from './chart.ts'
 
 describe('niceTicks', () => {
   it('uses round steps of 1, 2 or 5 × a power of ten, and goes past the max', () => {
@@ -65,5 +65,28 @@ describe('yAxis', () => {
     const axis = yAxis(data, 120)
     expect(axis.min).toBe(0)
     expect(axis.max).toBeGreaterThanOrEqual(120)
+  })
+
+  it('keeps a right-scale series out of the left scale, and gives it its own', () => {
+    const data: ChartData = {
+      x: [0, 1],
+      series: [
+        { label: 'organisms', color: '#000', values: [200, 240] },
+        { label: 'predators', color: '#f80', values: [3, 2], axis: 'right' },
+      ],
+      bands: [],
+      yRange: [0, 1000], // the left scale's only
+    }
+    expect(yAxis(data, 120).max).toBe(1000)
+    const right = yAxis(data, 120, 'right')
+    expect(right).toEqual({ min: 0, max: 4, ticks: [0, 1, 2, 3, 4] }) // headroom: 3 doesn't sit on the top edge
+    expect(hasRightScale(data)).toBe(true)
+  })
+})
+
+describe('plotArea', () => {
+  it('leaves room on the right for a right scale', () => {
+    expect(plotArea(400, 200, true).width).toBeLessThan(plotArea(400, 200).width)
+    expect(plotArea(400, 200, true).left).toBe(plotArea(400, 200).left)
   })
 })

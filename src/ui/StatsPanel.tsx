@@ -91,7 +91,7 @@ export function StatsPanel(props: {
         <p className="stats-note">Line: mean of the living. Shading: ±1 standard deviation. Axes: each trait’s full genetic range.</p>
       )}
       {!folded && !history && <p className="muted">Collecting…</p>}
-      {!folded && population && <TimeChart title="Organisms and food" data={population} />}
+      {!folded && population && <TimeChart title={population.series.length > 2 ? "Organisms, predators and food" : "Organisms and food"} data={population} />}
       {!folded && traits && (
         <div className="stats-grid">
           {traits.map((c) => (

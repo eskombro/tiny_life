@@ -8,8 +8,10 @@
 
 import type { SimConfig, TimelineEvent } from './config.ts'
 import { energyBurned, energyFromPellet } from './energy.ts'
-import { angleDiff, clamp } from './math.ts'
+import { clamp } from './math.ts'
 import { express, mutate, randomGenes, type Genes, type Traits } from './genome.ts'
+import { moveForward, steerAway, steerTowards } from './movement.ts'
+import { addPredator, findNearestPredator, stepPredators, type Predator } from './predators.ts'
 import { Rng } from './rng.ts'
 import { SpatialGrid } from './spatialGrid.ts'
 
@@ -69,6 +71,8 @@ export interface World {
   /** Next id to hand out. A counter, so ids are deterministic too. */
   nextId: number
   organisms: Organism[]
+  /** Hunters of organisms, added by hand (predators.ts). Empty unless the user adds some. */
+  predators: Predator[]
   food: Food[]
   /**
    * Spatial index over `food`, for fast "nearest pellet" queries. Derived data: it can always be
@@ -81,7 +85,7 @@ export interface World {
  * Replace the config of a running world (e.g. from a slider). Takes effect from the next tick.
  *
  * Most fields are read every tick, so they act at once. A few only matter when a world is created
- * (initialPopulation, initialFood, initialEnergy, timeline): changing them has no effect until a new
+ * (initialPopulation, initialPredators, initialFood, initialEnergy, timeline): changing them has no effect until a new
  * world. The world keeps its own copy of the timeline and its progress through it.
  * The size cannot change at all: the food grid and every position were built for it.
  *
@@ -108,31 +112,35 @@ export function createWorld(config: SimConfig, seed: number): World {
     rng: Rng.fromSeed(seed),
     nextId: 1,
     organisms: [],
+    predators: [],
     food: [],
     foodGrid: new SpatialGrid<Food>(config.width, config.height, FOOD_GRID_CELL_SIZE),
   }
-  // Order matters for determinism: food first, then organisms, each in a fixed loop.
+  // Order matters for determinism: food first, then organisms, then predators, each in a fixed loop.
+  // Predators come last, so worlds without any draw exactly what they drew before predators existed.
   plantStartingFood(world)
   for (let i = 0; i < config.initialPopulation; i++) world.organisms.push(spawnInitialOrganism(world))
+  for (let i = 0; i < config.initialPredators; i++) {
+    const x = world.rng.range(0, config.width)
+    const y = world.rng.range(0, config.height)
+    addPredator(world, x, y)
+  }
   applyDueEvents(world) // events at tick 0
   return world
 }
 
 /**
- * The shortest stride while turning towards food, as a share of the full one: what's left when the
- * pellet is beside or behind (D40). Not zero, so an organism pivots on a small circle, never on the spot.
- */
-const MIN_TURNING_STRIDE = 0.1
-
-/**
  * Advance the world by one tick. The order of operations is part of the rules:
  *   1. each organism, in array order:
- *        sense (nearest visible food) -> steer (slowing to turn) -> move -> bounce off walls -> eat -> burn energy -> age
+ *        sense (a predator too close for its caution, else the nearest visible food) -> steer (flee, or towards food, slowing
+ *        to turn) -> move -> bounce off walls -> eat -> burn energy -> age
  *        -> reproduce, adults only (newborns are set aside, not added yet)
  *      A parent resting after a split (restTicks > 0) skips sense to eat: it only burns and ages.
  *   2. remove the dead: out of energy, or too old
  *   3. add this tick's newborns at the end of the array (they act from the next tick)
- *   4. grow new food (anywhere, or sprouting near existing pellets: see config.foodGrowth)
+ *   4. each predator hunts: sense (nearest visible organism) -> steer -> move -> catch -> burn energy
+ *      (predators.ts); then starved or old predators are removed
+ *   5. grow new food (anywhere, or sprouting near existing pellets: see config.foodGrowth)
  *
  * Known bias: organisms earlier in the array act first, so they win ties for the same pellet.
  * Deterministic, but not fair. Shuffling the order each tick (with the seeded RNG) would fix it.
@@ -153,33 +161,25 @@ export function step(world: World): void {
       continue
     }
 
-    // Sense: the nearest pellet within vision, if any.
-    const target = findNearestFood(world, org)
+    // Sense: a predator close enough to fear (within caution × vision) comes first; else the nearest
+    // pellet within vision. A bold organism (low caution) keeps eating with a predator in plain sight.
+    const threat = findNearestPredator(world, org.x, org.y, org.traits.vision * org.traits.caution)
+    const target = threat ? null : findNearestFood(world, org)
 
-    // Steer: curve towards the target (limited turn rate), or wander if nothing is in sight.
+    // Steer: flee the predator, or curve towards the food, slowing to turn either way (D40);
+    // wander if nothing is in sight.
     let distance = org.traits.speed
-    if (target) {
-      const dx = target.x - org.x
-      const dy = target.y - org.y
-      const bearing = Math.atan2(dy, dx)
-      org.heading += clamp(angleDiff(bearing, org.heading), -config.maxTurn, config.maxTurn)
-      // Slow down to turn (D40): the further the pellet still is off the new heading, the shorter the
-      // stride (cosine: full ahead, nearly nothing beside or behind). Without this a fast organism's
-      // turning circle (speed / maxTurn, up to 12 units) is wider than its reach (organismRadius), so a
-      // pellet beside it could only be circled, never reached.
-      const offCourse = Math.abs(angleDiff(bearing, org.heading))
-      distance *= Math.max(MIN_TURNING_STRIDE, Math.cos(offCourse))
-      // Don't overshoot: if the pellet is closer than a full stride, only cover the remaining distance.
-      distance = Math.min(distance, Math.hypot(dx, dy))
+    if (threat) {
+      distance = steerAway(org, threat.x, threat.y, org.traits.speed, config.maxTurn)
+    } else if (target) {
+      distance = steerTowards(org, target.x, target.y, org.traits.speed, config.maxTurn)
     } else {
       // Wander: a small random turn, mostly tiny, occasionally sharp.
       org.heading += rng.gaussian(0, config.wanderTurn)
     }
 
-    // Move.
-    org.x += Math.cos(org.heading) * distance
-    org.y += Math.sin(org.heading) * distance
-    bounceOffWalls(org, config.width, config.height)
+    // Move, bouncing off the walls.
+    moveForward(org, distance, config.width, config.height)
 
     // Eat the target if we reached it.
     if (target && Math.hypot(target.x - org.x, target.y - org.y) <= config.organismRadius) {
@@ -202,6 +202,8 @@ export function step(world: World): void {
   // filter() keeps survivors in their original order: removal never reshuffles anyone.
   world.organisms = world.organisms.filter((org) => org.energy > 0 && org.age < config.maxAge)
   world.organisms.push(...newborns)
+
+  stepPredators(world)
 
   growFood(world)
 
@@ -430,25 +432,4 @@ function reproduce(world: World, parent: Organism): Organism {
 /** Old enough to split (config.maturity, a share of the lifespan). */
 export function isAdult(org: Organism, config: SimConfig): boolean {
   return org.age >= config.maturity * config.maxAge
-}
-
-/**
- * Keep an organism inside the world by reflecting it off the edges, like a ball:
- * the position is mirrored back inside and the heading flips on the axis it hit.
- */
-function bounceOffWalls(org: Organism, width: number, height: number): void {
-  if (org.x < 0) {
-    org.x = -org.x
-    org.heading = Math.PI - org.heading
-  } else if (org.x > width) {
-    org.x = 2 * width - org.x
-    org.heading = Math.PI - org.heading
-  }
-  if (org.y < 0) {
-    org.y = -org.y
-    org.heading = -org.heading
-  } else if (org.y > height) {
-    org.y = 2 * height - org.y
-    org.heading = -org.heading
-  }
 }

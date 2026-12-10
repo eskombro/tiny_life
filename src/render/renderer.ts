@@ -9,7 +9,7 @@
  * We draw the world in world units and let a transform scale everything to device pixels.
  */
 
-import { FOOD, ORG, type Snapshot } from '../sim/snapshot.ts'
+import { FOOD, ORG, PRED, type Snapshot } from '../sim/snapshot.ts'
 import { climateOf, tint, toneColor, toneOf } from './climate.ts'
 import { growth } from './growth.ts'
 import { DOT_WIDTH, layoutHud } from './hud.ts'
@@ -27,6 +27,7 @@ const COLORS = {
   dishShadow: 'rgba(40, 36, 25, 0.22)', // lifts the dish off the stage
   food: '#5f5f58', // dark warm grey: 6.4:1 on white, visible but quieter than the organisms
   eye: '#ffffff',
+  predator: '#26261f', // near-black ink: nothing else on the dish is this dark, and no family uses it
   hud: '#4a4a45', // darker than --muted: it sits on the stage (5.9:1)
   selection: '#e3241b', // --accent: red means "this one"
   selectionVision: 'rgba(227, 36, 27, 0.45)',
@@ -92,6 +93,9 @@ export function drawWorld(
   drawSplitRipples(ctx, snap, viewport.scale, lens) // under the bodies: a hint, never in the way
   for (let n = 0; n < snap.organismCount; n++) {
     drawOrganism(ctx, snap.organisms, n * ORG.stride, snap.organismRadius, snap.maxAge, snap.maturity, viewport.scale, time, lens)
+  }
+  for (let n = 0; n < snap.predatorCount; n++) {
+    drawPredator(ctx, snap.predators, n * PRED.stride, snap.predatorRadius, viewport.scale)
   }
   if (selectedId !== null) drawSelection(ctx, snap, selectedId, viewport.scale)
   ctx.restore()
@@ -310,6 +314,55 @@ function drawOrganism(
     ctx.fillStyle = COLORS.eye
     if (traitLens) ctx.globalAlpha = hunger // a starving organism's eye dims (the body keeps its shade)
     ctx.fill()
+  }
+
+  ctx.restore()
+  ctx.globalAlpha = 1
+}
+
+/**
+ * A predator, seen from above, facing its heading: a dark dart, pointed in front with a forked tail,
+ * and two eyes facing forward (a hunter's; organisms have one).
+ *
+ *        \‾‾‾‾‾‾‾‾‾‾‾‾‾--__
+ *         >          o o   >    near-black, drawn over the organisms;
+ *        /_____________--‾‾     eyes shut while digesting a catch; fades as it starves.
+ */
+function drawPredator(ctx: CanvasRenderingContext2D, preds: Float64Array, row: number, radius: number, scale: number): void {
+  const r = radius * BODY_SCALE
+  ctx.globalAlpha = 0.35 + 0.65 * preds[row + PRED.fullness]
+  ctx.save()
+  ctx.translate(preds[row + PRED.x], preds[row + PRED.y])
+  ctx.rotate(preds[row + PRED.heading])
+
+  ctx.beginPath()
+  ctx.moveTo(1.5 * r, 0) // the snout
+  ctx.quadraticCurveTo(0.4 * r, 0.8 * r, -0.95 * r, 0.85 * r) // a flank, back to a tail point
+  ctx.lineTo(-0.45 * r, 0) // the fork
+  ctx.lineTo(-0.95 * r, -0.85 * r)
+  ctx.quadraticCurveTo(0.4 * r, -0.8 * r, 1.5 * r, 0)
+  ctx.fillStyle = COLORS.predator
+  ctx.fill()
+
+  if (r * scale >= MIN_EYE_RADIUS_PX) {
+    ctx.fillStyle = COLORS.eye
+    ctx.strokeStyle = COLORS.eye
+    ctx.lineWidth = 0.12 * r
+    for (const side of [-1, 1]) {
+      const ex = 0.55 * r
+      const ey = side * 0.24 * r
+      if (preds[row + PRED.digesting]) {
+        // Shut: a short line across where the eye was.
+        ctx.beginPath()
+        ctx.moveTo(ex - 0.14 * r, ey)
+        ctx.lineTo(ex + 0.14 * r, ey)
+        ctx.stroke()
+      } else {
+        ctx.beginPath()
+        ctx.arc(ex, ey, 0.14 * r, 0, TAU)
+        ctx.fill()
+      }
+    }
   }
 
   ctx.restore()

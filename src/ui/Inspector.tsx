@@ -13,6 +13,7 @@ const GENE_LABELS: Record<GeneName, string> = {
   vision: 'Vision',
   metabolism: 'Metabolism',
   reproductionThreshold: 'Split at',
+  caution: 'Flees at',
   hue: 'Hue',
 }
 
@@ -21,6 +22,7 @@ const formatTrait: Record<GeneName, (v: number) => string> = {
   vision: (v) => v.toFixed(0),
   metabolism: (v) => `×${v.toFixed(2)}`,
   reproductionThreshold: (v) => `${v.toFixed(0)} energy`,
+  caution: (v) => `${(v * 100).toFixed(0)}% of vision`,
   hue: (v) => `${v.toFixed(0)}°`,
 }
 

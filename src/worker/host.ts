@@ -9,6 +9,7 @@
 
 import { History } from '../sim/history.ts'
 import { describeOrganism, findOrganism } from '../sim/inspect.ts'
+import { addPredator } from '../sim/predators.ts'
 import { takeSnapshot } from '../sim/snapshot.ts'
 import { createWorld, dropFood, setConfig, step, type World } from '../sim/world.ts'
 import { FixedStepClock } from './clock.ts'
@@ -63,6 +64,9 @@ export class SimulationHost {
         return null
       case 'dropFood':
         if (this.world) dropFood(this.world, msg.x, msg.y)
+        return null
+      case 'addPredator':
+        if (this.world) addPredator(this.world, msg.x, msg.y)
         return null
       default: {
         const unhandled: never = msg

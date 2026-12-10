@@ -4,8 +4,8 @@ import { measure, STAT } from './stats.ts'
 import { createWorld } from './world.ts'
 
 describe('measure', () => {
-  it('counts organisms and food, and reads the timeline factor', () => {
-    const world = createWorld(DEFAULT_CONFIG, 1)
+  it('counts organisms, predators and food, and reads the timeline factor', () => {
+    const world = createWorld({ ...DEFAULT_CONFIG, initialPredators: 2 }, 1)
     world.foodFactor = 0.2
     const row = new Float64Array(STAT.stride)
     measure(world, row)
@@ -13,6 +13,7 @@ describe('measure', () => {
     expect(row[STAT.populationMin]).toBe(DEFAULT_CONFIG.initialPopulation)
     expect(row[STAT.populationMax]).toBe(DEFAULT_CONFIG.initialPopulation)
     expect(row[STAT.food]).toBe(DEFAULT_CONFIG.initialFood)
+    expect(row[STAT.predators]).toBe(2)
     expect(row[STAT.foodFactor]).toBe(0.2)
     expect(row[STAT.generation]).toBe(0) // all founders
   })

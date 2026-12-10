@@ -4,7 +4,7 @@ import { energyBurned, energyFromPellet } from './energy.ts'
 import type { Traits } from './genome.ts'
 
 const params: EnergyParams = DEFAULT_CONFIG.energy
-const base: Traits = { speed: 2, vision: 50, metabolism: 1, reproductionThreshold: 100, hue: 0 }
+const base: Traits = { speed: 2, vision: 50, metabolism: 1, reproductionThreshold: 100, caution: 0.5, hue: 0 }
 
 describe('energyBurned', () => {
   it('costs only basal + vision when standing still', () => {

@@ -34,6 +34,12 @@ export const GENE_DEFS = {
   vision: { min: 10, max: 120, bounding: 'reflect', description: 'Radius within which food is detected (world units).' },
   metabolism: { min: 0.5, max: 2, bounding: 'reflect', description: 'Multiplier on the rate at which energy is burned.' },
   reproductionThreshold: { min: 40, max: 200, bounding: 'reflect', description: 'Energy required before reproducing.' },
+  caution: {
+    min: 0,
+    max: 1,
+    bounding: 'reflect',
+    description: 'Flees a predator closer than this share of its vision (0 = never flees, 1 = flees any it sees).',
+  },
   hue: { min: 0, max: 360, bounding: 'wrap', description: 'Body colour in degrees. Neutral: no effect on survival, a lineage marker.' },
 } as const satisfies Record<string, GeneDef>
 

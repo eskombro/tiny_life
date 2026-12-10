@@ -203,6 +203,19 @@ describe('SimulationHost dropFood', () => {
   })
 })
 
+describe('SimulationHost addPredator', () => {
+  it('adds a predator to the world, seen in the next snapshot', () => {
+    const host = new SimulationHost()
+    host.handle({ type: 'init', config: DEFAULT_CONFIG, seed: 1 })
+    expect(host.handle({ type: 'addPredator', x: 500, y: 350 })).toBeNull()
+    expect(snapshotOf(host).snapshot.predatorCount).toBe(1)
+  })
+
+  it('is ignored before the first world exists', () => {
+    expect(new SimulationHost().handle({ type: 'addPredator', x: 1, y: 1 })).toBeNull()
+  })
+})
+
 describe('SimulationHost selection', () => {
   /** A started host, and the id and age of the oldest organism (nobody else shares its age). */
   function hostAndOldest() {

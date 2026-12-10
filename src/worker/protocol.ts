@@ -50,6 +50,8 @@ export type ToWorker =
   | { type: 'select'; id: number | null }
   /** Scatter a few pellets around a point, in world units (a click on empty dish). */
   | { type: 'dropFood'; x: number; y: number }
+  /** Add one predator at a point, in world units (the predator tool). */
+  | { type: 'addPredator'; x: number; y: number }
 
 /**
  * The organism being followed. After it dies, `alive` turns false and `details` keep its last state.
@@ -85,7 +87,7 @@ export type FromWorker =
 export function transferables(msg: FromWorker): ArrayBuffer[] {
   switch (msg.type) {
     case 'snapshot':
-      return [msg.snapshot.organisms.buffer, msg.snapshot.food.buffer]
+      return [msg.snapshot.organisms.buffer, msg.snapshot.predators.buffer, msg.snapshot.food.buffer]
     case 'history':
       return [msg.history.rows.buffer]
   }

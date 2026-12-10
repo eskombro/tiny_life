@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { drawChart, nearestIndex, plotArea, xDomain, type ChartData, type ChartSeries } from '../render/chart.ts'
+import { drawChart, hasRightScale, nearestIndex, plotArea, xDomain, type ChartData, type ChartSeries } from '../render/chart.ts'
 
 const ticksFormat = new Intl.NumberFormat('en')
 
@@ -40,7 +40,7 @@ export function TimeChart({ title, note, data }: { title: string; note?: string;
 
   /** The x value (tick) under a pointer position, in CSS pixels from the canvas's left edge. */
   const xAt = (offsetX: number): number => {
-    const area = plotArea(size.width, size.height)
+    const area = plotArea(size.width, size.height, hasRightScale(data))
     const t = (offsetX - area.left) / area.width
     return Math.min(1, Math.max(0, t)) * xDomain(data)
   }
@@ -79,7 +79,7 @@ export function TimeChart({ title, note, data }: { title: string; note?: string;
   // Readout position: beside the crosshair, flipped to its left on the right half of the chart.
   let readout = null
   if (hover !== null && hover >= 0 && size.width > 0) {
-    const area = plotArea(size.width, size.height)
+    const area = plotArea(size.width, size.height, hasRightScale(data))
     const x = area.left + (data.x[hover] / xDomain(data)) * area.width
     const onRight = x > size.width / 2
     const tick = data.x[hover]
@@ -128,6 +128,7 @@ export function TimeChart({ title, note, data }: { title: string; note?: string;
               <span key={s.label}>
                 <span className="line-key" style={{ background: s.color }} />
                 {s.label}
+                {s.axis === 'right' && <span className="muted"> (right scale)</span>}
               </span>
             ))}
           </span>

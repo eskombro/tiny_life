@@ -33,6 +33,13 @@ describe('history → chart data', () => {
     expect(chart.x.length).toBe(11)
   })
 
+  it('adds a predators line once there have been predators, not before', () => {
+    const withPredators = populationChart(historyOf(findScenario('predators').config))
+    expect(withPredators.series.map((s) => s.label)).toEqual(['Organisms', 'Food', 'Predators'])
+    expect(withPredators.series[2].values[0]).toBe(3)
+    expect(withPredators.series[2].axis).toBe('right') // a few predators beside hundreds of pellets: own scale
+  })
+
   it('turns timeline events into bands with their climate, none at ×1', () => {
     const h = { ...historyOf(), events: [
       { tick: 100, label: 'Summer', foodFactor: 2 },
@@ -55,7 +62,7 @@ describe('history → chart data', () => {
   it('charts each tracked trait as a mean with a ±1 sd wash, on the gene\'s full range', () => {
     const h = historyOf()
     const charts = traitCharts(h)
-    expect(charts.map((c) => c.trait)).toEqual(['speed', 'vision', 'metabolism', 'reproductionThreshold'])
+    expect(charts.map((c) => c.trait)).toEqual(['speed', 'vision', 'metabolism', 'reproductionThreshold', 'caution'])
     const speed = charts[0].data
     expect(speed.yRange).toEqual([GENE_DEFS.speed.min, GENE_DEFS.speed.max])
     const s = speed.series[0]

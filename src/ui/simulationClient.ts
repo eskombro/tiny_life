@@ -86,6 +86,11 @@ export class SimulationClient {
     this.send({ type: 'dropFood', x, y })
   }
 
+  /** Add a predator at (x, y), in world units. */
+  addPredator(x: number, y: number): void {
+    this.send({ type: 'addPredator', x, y })
+  }
+
   send(msg: ToWorker): void {
     this.worker?.postMessage(msg)
   }

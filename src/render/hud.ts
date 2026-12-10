@@ -2,10 +2,12 @@
  * What the HUD line above the dish says, given how much room there is (D29). Pure: it measures text
  * through a function it is given, so it can be tested without a canvas.
  *
- *     tick 12,345   ·   214 organisms   ·   612 food   ·   seed 8812   ·   ● Famine (food ×0.2)
+ *     tick 12,345   ·   214 organisms   ·   3 predators   ·   612 food   ·   seed 8812   ·   ● Famine (food ×0.2)
+ *
+ * The predators part shows only while there are some.
  *
  * When the line doesn't fit, it gives way in order of importance:
- *   1. the seed, then the food, then the organisms are dropped (the tick stays);
+ *   1. the seed, then the food, then the predators, then the organisms are dropped (the tick stays);
  *   2. the event loses its "(food ×0.2)" (the dot still shows the climate);
  *   3. whatever is left is cut with "…".
  *
@@ -19,6 +21,7 @@
 export interface HudInput {
   tick: number
   organismCount: number
+  predatorCount: number
   foodCount: number
   seed: number
   /** The current event's label (e.g. "Famine"), or null in normal conditions. */
@@ -51,8 +54,14 @@ export function layoutHud(input: HudInput, available: number, measure: (text: st
   const [tick, tickStandIn] = shown(input.tick, 5)
   const [orgs, orgsStandIn] = shown(input.organismCount, 3)
   const [food, foodStandIn] = shown(input.foodCount, 3)
-  const parts = [`tick ${tick}`, `${orgs} organisms`, `${food} food`, `seed ${input.seed}`]
-  const standIns = [`tick ${tickStandIn}`, `${orgsStandIn} organisms`, `${foodStandIn} food`, `seed ${input.seed}`]
+  const [preds, predsStandIn] = shown(input.predatorCount, 1)
+  const predator = input.predatorCount === 1 ? 'predator' : 'predators'
+  const parts = [`tick ${tick}`, `${orgs} organisms`, `${preds} ${predator}`, `${food} food`, `seed ${input.seed}`]
+  const standIns = [`tick ${tickStandIn}`, `${orgsStandIn} organisms`, `${predsStandIn} predators`, `${foodStandIn} food`, `seed ${input.seed}`]
+  if (input.predatorCount === 0) {
+    parts.splice(2, 1)
+    standIns.splice(2, 1)
+  }
 
   const hasEvent = input.eventLabel !== null
   const events = hasEvent ? [`${input.eventLabel} (food ×${input.foodFactor})`, input.eventLabel as string] : ['']

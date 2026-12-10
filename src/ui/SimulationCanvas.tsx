@@ -18,7 +18,8 @@ import type { Tool } from './ToolPicker.tsx'
  *   2. hands any new snapshot to the playback, and
  *   3. draws the moment the playback chooses: between two snapshots, slightly in the past (D22).
  * What a click does depends on the tool (ToolPicker): `select` picks the organism under it for the
- * inspector (empty space deselects); `feed` drops a few pellets there, if it's inside the dish.
+ * inspector (empty space deselects); `feed` drops a few pellets there, and `predator` adds a predator,
+ * if it's inside the dish.
  * `rotate`: draw the world a quarter turn round (a landscape world on a portrait phone, D25).
  */
 export function SimulationCanvas(props: { client: SimulationClient; rotate?: boolean; tool?: Tool; lens?: Lens }) {
@@ -78,15 +79,23 @@ export function SimulationCanvas(props: { client: SimulationClient; rotate?: boo
     const onPointerDown = (event: PointerEvent) => {
       if (event.button !== 0) return
       const { id, inside } = pointAt(event)
-      if (toolRef.current === 'feed') {
-        if (inside) client.dropFood(inside.x, inside.y)
-      } else {
-        client.select(id)
+      switch (toolRef.current) {
+        case 'select':
+          client.select(id)
+          return
+        case 'feed':
+          if (inside) client.dropFood(inside.x, inside.y)
+          return
+        case 'predator':
+          if (inside) client.addPredator(inside.x, inside.y)
+          return
       }
     }
     const onMove = (event: MouseEvent) => {
       const { id, inside } = pointAt(event)
-      canvas.style.cursor = toolRef.current === 'feed' ? (inside ? 'crosshair' : 'default') : id !== null ? 'pointer' : 'default'
+      // Placing tools aim with a crosshair; select shows a hand over something it can pick.
+      if (toolRef.current === 'select') canvas.style.cursor = id !== null ? 'pointer' : 'default'
+      else canvas.style.cursor = inside ? 'crosshair' : 'default'
     }
     canvas.addEventListener('pointerdown', onPointerDown)
     canvas.addEventListener('mousemove', onMove)

@@ -38,7 +38,22 @@ export const ORG = {
   metabolism: 11,
   /** The tick of its latest split, -1 if none (the renderer marks fresh births). */
   lastSplit: 12,
-  stride: 13,
+  /** The caution gene's trait: how close (share of vision) a predator may come before it flees. */
+  caution: 13,
+  stride: 14,
+} as const
+
+/** Same idea for predators. Rows in ascending id order, like organisms. */
+export const PRED = {
+  id: 0,
+  x: 1,
+  y: 2,
+  heading: 3,
+  /** Energy as a share of a fresh predator's (0–1, capped): the renderer fades a hungry one. */
+  fullness: 4,
+  /** 1 while digesting a catch, else 0. */
+  digesting: 5,
+  stride: 6,
 } as const
 
 /** Same idea for food: [x, y, x, y, ...]. */
@@ -69,6 +84,10 @@ export interface Snapshot {
    * `<ArrayBuffer>`: backed by a plain ArrayBuffer (not a SharedArrayBuffer), so it can be transferred.
    */
   organisms: Float64Array<ArrayBuffer>
+  /** Body radius of every predator (config.predator.radius). */
+  predatorRadius: number
+  predatorCount: number
+  predators: Float64Array<ArrayBuffer>
   foodCount: number
   /** Float32 is plenty for positions on screen, and halves the size. */
   food: Float32Array<ArrayBuffer>
@@ -95,6 +114,19 @@ export function takeSnapshot(world: World): Snapshot {
     organisms[row + ORG.age] = o.age
     organisms[row + ORG.metabolism] = o.traits.metabolism
     organisms[row + ORG.lastSplit] = o.lastSplitTick
+    organisms[row + ORG.caution] = o.traits.caution
+  }
+
+  const predators = new Float64Array(world.predators.length * PRED.stride)
+  for (let n = 0; n < world.predators.length; n++) {
+    const p = world.predators[n]
+    const row = n * PRED.stride
+    predators[row + PRED.id] = p.id
+    predators[row + PRED.x] = p.x
+    predators[row + PRED.y] = p.y
+    predators[row + PRED.heading] = p.heading
+    predators[row + PRED.fullness] = Math.min(1, Math.max(0, p.energy / config.predator.initialEnergy))
+    predators[row + PRED.digesting] = p.restTicks > 0 ? 1 : 0
   }
 
   const food = new Float32Array(pellets.length * FOOD.stride)
@@ -115,6 +147,9 @@ export function takeSnapshot(world: World): Snapshot {
     maturity: config.maturity,
     organismCount: orgs.length,
     organisms,
+    predatorRadius: config.predator.radius,
+    predatorCount: world.predators.length,
+    predators,
     foodCount: pellets.length,
     food,
   }
@@ -137,6 +172,9 @@ export function emptySnapshot(config: SimConfig): Snapshot {
     maturity: config.maturity,
     organismCount: 0,
     organisms: new Float64Array(0),
+    predatorRadius: config.predator.radius,
+    predatorCount: 0,
+    predators: new Float64Array(0),
     foodCount: 0,
     food: new Float32Array(0),
   }

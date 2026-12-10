@@ -1,18 +1,21 @@
 import { describe, expect, it } from 'vitest'
 import { DEFAULT_CONFIG } from '../sim/config.ts'
-import { FOOD, ORG, takeSnapshot, type Snapshot } from '../sim/snapshot.ts'
+import { FOOD, ORG, PRED, takeSnapshot, type Snapshot } from '../sim/snapshot.ts'
 import { createWorld, step } from '../sim/world.ts'
 import { blend, Playback, playbackDelay } from './interpolation.ts'
 
-/** A hand-made snapshot: organisms given as [id, x, y, heading]. */
-function snap(tick: number, orgs: [number, number, number, number][], seed = 1, food: number[] = []): Snapshot {
+type Row = [id: number, x: number, y: number, heading: number]
+
+/** A hand-made snapshot: organisms (and predators) given as [id, x, y, heading]. */
+function snap(tick: number, orgs: Row[], seed = 1, food: number[] = [], preds: Row[] = []): Snapshot {
   const organisms = new Float64Array(orgs.length * ORG.stride)
-  orgs.forEach(([id, x, y, heading], n) => {
-    organisms.set([id, x, y, heading], n * ORG.stride) // id, x, y, heading are the first four columns
-  })
+  orgs.forEach((row, n) => organisms.set(row, n * ORG.stride)) // id, x, y, heading are the first four columns
+  const predators = new Float64Array(preds.length * PRED.stride)
+  preds.forEach((row, n) => predators.set(row, n * PRED.stride)) // the same four, for predators
   return {
     seed, tick, foodFactor: 1, eventLabel: null, width: 100, height: 100, organismRadius: 5, maxAge: 3000, maturity: 0.2,
-    organismCount: orgs.length, organisms, foodCount: food.length / FOOD.stride, food: new Float32Array(food),
+    organismCount: orgs.length, organisms, predatorRadius: 7, predatorCount: preds.length, predators,
+    foodCount: food.length / FOOD.stride, food: new Float32Array(food),
   }
 }
 
@@ -24,6 +27,14 @@ function rows(s: Snapshot): number[][] {
 }
 
 describe('blend', () => {
+  it('moves predators part of the way too, matched by id; a new one appears where it is in b', () => {
+    const a = snap(10, [], 1, [], [[3, 0, 0, 0]])
+    const b = snap(12, [], 1, [], [[3, 10, 20, Math.PI / 2], [9, 50, 50, 1]])
+    const out = blend(a, b, 0.5)
+    const predatorRows = [0, 1].map((n) => Array.from(out.predators.subarray(n * PRED.stride, n * PRED.stride + 4)))
+    expect(predatorRows).toEqual([[3, 5, 10, Math.PI / 4], [9, 50, 50, 1]])
+  })
+
   it('moves each organism part of the way from a to b', () => {
     const a = snap(10, [[1, 0, 0, 0]])
     const b = snap(12, [[1, 10, 20, 0]])

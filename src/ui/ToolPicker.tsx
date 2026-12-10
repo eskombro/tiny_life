@@ -1,22 +1,24 @@
 import { useEffect } from 'react'
-import { FeedIcon, PointerIcon } from './icons.tsx'
+import { FeedIcon, PointerIcon, PredatorIcon } from './icons.tsx'
 import { keepFocus } from './keepFocus.ts'
 
 /**
  * What a click on the dish does:
  *   - select: pick an organism for the inspector (empty space deselects);
- *   - feed:   drop a few pellets where you click (organisms are not selected).
+ *   - feed:   drop a few pellets where you click (organisms are not selected);
+ *   - predator: add one predator where you click.
  */
-export type Tool = 'select' | 'feed'
+export type Tool = 'select' | 'feed' | 'predator'
 
 const TOOLS: { id: Tool; label: string; key: string; icon: typeof PointerIcon }[] = [
   { id: 'select', label: 'Select organisms', key: 'V', icon: PointerIcon },
   { id: 'feed', label: 'Drop food', key: 'F', icon: FeedIcon },
+  { id: 'predator', label: 'Add predator', key: 'P', icon: PredatorIcon },
 ]
 
 /**
- * The tool palette floating over the dish's corner: two icon buttons, one of them pressed.
- * A radio group to assistive tech (exactly one is on). Keys: V = select, F = feed.
+ * The tool palette floating over the dish's corner: three icon buttons, one of them pressed.
+ * A radio group to assistive tech (exactly one is on). Keys: V = select, F = feed, P = predator.
  */
 export function ToolPicker({ tool, onChange }: { tool: Tool; onChange: (tool: Tool) => void }) {
   useEffect(() => {
