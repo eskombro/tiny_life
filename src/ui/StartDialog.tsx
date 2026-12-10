@@ -1,8 +1,9 @@
 import { useState } from 'react'
+import { SCENARIOS, type Scenario } from '../sim/scenarios.ts'
 import { FoldTitle } from './FoldTitle.tsx'
 import { StartCritters } from './StartCritters.tsx'
 
-/** What the first world is made from: the start window's Advanced settings. */
+/** What the first world is made from: the start window's Settings. */
 export interface StartOptions {
   seed: number
   population: number
@@ -22,17 +23,28 @@ function parseWhole(text: string, min: number, max: number, fallback: number): n
 }
 
 /**
- * The start window: floats over the page (an empty dish, the controls, the side panel) until the
- * visitor creates life. The page behind it is `inert` meanwhile (App), so it can be seen but not
+ * The start window: floats over the page (an empty dish; the side panel and the charts folded) until
+ * the visitor creates life. The page behind it is `inert` meanwhile (App), so it can be seen but not
  * used; this is a modal dialog in the ARIA sense, and says so.
  *
- * Advanced (folded): the seed the world will grow from, and how many organisms it starts with. Both
- * are prefilled (a random seed, the scenario's population) and can be changed. The fields keep the
- * text as typed; it's read as numbers only on Create life, so typing is never fought mid-number.
+ * Settings (folded, so the window stays one sentence and one button for whoever just wants to start):
+ *   - the scenario, chosen before the world exists: it's the one choice that is costly to make later
+ *     (choosing one afterwards replaces the world). It is App's state, so the side panel behind shows
+ *     the same scenario and its settings as it changes; no world is made until Create life. Everything
+ *     else (food, energy…) can be changed live once the world runs;
+ *   - the seed the world will grow from, and how many organisms it starts with. Both are prefilled
+ *     (a random seed, the scenario's population) and can be changed; choosing another scenario refills
+ *     the population with that scenario's. The fields keep the text as typed; it's read as numbers
+ *     only on Create life, so typing is never fought mid-number.
  */
-export function StartDialog(props: { initial: StartOptions; onStart: (options: StartOptions) => void; beside?: boolean }) {
-  const { initial, onStart, beside = false } = props
-  const [advanced, setAdvanced] = useState(false)
+export function StartDialog(props: {
+  initial: StartOptions
+  scenario: Scenario
+  onScenarioChange: (id: string) => void
+  onStart: (options: StartOptions) => void
+}) {
+  const { initial, scenario, onScenarioChange, onStart } = props
+  const [settingsOpen, setSettingsOpen] = useState(false)
   // The button has focus from the start (so Enter works), which would draw its focus ring before
   // anyone touches the keyboard. The ring shows only once the visitor presses Tab (index.css).
   const [tabbed, setTabbed] = useState(false)
@@ -46,8 +58,8 @@ export function StartDialog(props: { initial: StartOptions; onStart: (options: S
     })
 
   return (
-    // The layer covers the dish's area (not the side panel, `beside`), and centres the window in it.
-    <div className={beside ? 'start-layer beside' : 'start-layer'}>
+    // The layer covers the page (the side panel is folded to a strip meanwhile), and centres the window in it.
+    <div className="start-layer">
       <section
         className={tabbed ? 'start-dialog tabbed' : 'start-dialog'}
         onKeyDown={(event) => {
@@ -77,18 +89,42 @@ export function StartDialog(props: { initial: StartOptions; onStart: (options: S
             Create life
           </button>
           <div className="start-advanced">
-            <FoldTitle open={advanced} onToggle={() => setAdvanced(!advanced)} controls="start-advanced">
-              Advanced
+            <FoldTitle open={settingsOpen} onToggle={() => setSettingsOpen(!settingsOpen)} controls="start-settings">
+              Settings
             </FoldTitle>
-            <div id="start-advanced" className="start-fields" hidden={!advanced}>
-              <label>
-                <span>Seed</span>
-                <input type="number" inputMode="numeric" min={0} max={SEED_MAX} step={1} value={seedText} onChange={(event) => setSeedText(event.target.value)} />
-              </label>
-              <label>
-                <span>Starting population</span>
-                <input type="number" inputMode="numeric" min={POPULATION_MIN} max={POPULATION_MAX} step={1} value={populationText} onChange={(event) => setPopulationText(event.target.value)} />
-              </label>
+            <div id="start-settings" className="start-settings" hidden={!settingsOpen}>
+              <div className="start-scenario">
+                <label>
+                  <span>Scenario</span>
+                  <select
+                    value={scenario.id}
+                    onChange={(event) => {
+                      const next = SCENARIOS.find((s) => s.id === event.target.value)!
+                      onScenarioChange(next.id)
+                      setPopulationText(String(next.config.initialPopulation))
+                    }}
+                  >
+                    {SCENARIOS.map((s) => (
+                      <option key={s.id} value={s.id}>
+                        {s.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <p className="start-scenario-description" aria-live="polite">
+                  {scenario.description}
+                </p>
+              </div>
+              <div className="start-fields">
+                <label>
+                  <span>Seed</span>
+                  <input type="number" inputMode="numeric" min={0} max={SEED_MAX} step={1} value={seedText} onChange={(event) => setSeedText(event.target.value)} />
+                </label>
+                <label>
+                  <span>Starting population</span>
+                  <input type="number" inputMode="numeric" min={POPULATION_MIN} max={POPULATION_MAX} step={1} value={populationText} onChange={(event) => setPopulationText(event.target.value)} />
+                </label>
+              </div>
             </div>
           </div>
         </form>

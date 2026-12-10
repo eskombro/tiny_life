@@ -147,7 +147,7 @@ export interface TimelineEvent {
 export const DEFAULT_CONFIG: SimConfig = {
   width: 1000,
   height: 700,
-  initialPopulation: 8,
+  initialPopulation: 16, // D43 (was 8, D39)
   initialPredators: 0,
   initialFood: 200,
   maxFood: 300,

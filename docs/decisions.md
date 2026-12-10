@@ -1094,3 +1094,39 @@ predators are placed after the organisms. But the new gene adds draws to every f
 - Left for later: metabolism's √ trade-off favours the floor once the dish is full, since then each
   organism only just breaks even (energy gained ÷ burned ≈ 1, measured). A "pace of life" trade-off
   could give it a reason to rise.
+
+## D43 — The start window holds the settings; 16 founders
+
+**Decision:** the start window's folded section is now **Settings** (it was Advanced), and it starts
+with the **scenario**, above the seed and starting population. A new world starts with **16**
+organisms (supersedes D39's 8).
+
+- **The scenario before the world exists.** It's the one choice that is costly to make later:
+  choosing a scenario afterwards replaces the world. Everything else (food, energy…) can be changed
+  live once the world runs. The choice is App's state, so the side panel shows it too; nothing is
+  created until Create life. Choosing a scenario refills the starting population with that
+  scenario's.
+- **Folded, but plain to see.** The window stays one sentence and one button for whoever just wants
+  to start. The Settings toggle has a line of its own under the button (it used to be a small grey
+  link in the corner); open, the settings sit below a hairline rule.
+- **Behind the window, the side panel and the charts are both folded** (a strip and a tab row):
+  nothing there can be used yet, and the window has the page to itself. **Create life opens the side
+  panel and leaves the charts folded**, every time, whatever the visitor left them as on a previous
+  visit: each simulation starts from the same layout. From there both fold as usual (and are
+  remembered). The cost: the dish resizes when the panel opens on Create life (D38 avoided a resize
+  for the speed controls, which still keep their place).
+- **16 founders, not 8.** Measured (20 seeds, 5,000 ticks; Balanced shown, the other scenarios alike):
+
+  | Founders | Ticks to reach 40, median | Founder families left at tick 5,000, median |
+  | -------- | ------------------------- | ------------------------------------------- |
+  | 8        | 744 (~12 s at 1×)         | 3                                           |
+  | 16       | 457 (~8 s)                | 4                                           |
+  | 24       | 107 (~2 s)                | 4                                           |
+
+  16 doubles the starting gene pool and still lets the visitor watch the dish fill; 24 is full almost
+  at once. Extinctions: one seed in 20 in Patches and in Predators at 16, none at 8 or 24 (chance,
+  most likely). More founders do **not** stop one or two families taking over: by tick 5,000, two to
+  four remain whatever the number.
+- **Start keeps the scenario's own config** unless the population was changed in Settings: the
+  panel's "Scenario defaults" compares configs by identity, and a copy made on Start lit it up for a
+  change nobody made.

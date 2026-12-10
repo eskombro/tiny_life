@@ -81,9 +81,14 @@ export function App() {
   const [firstSeed] = useState(randomSeed)
   const start = ({ seed, population }: StartOptions) => {
     setStarted(true)
+    // Every simulation starts the same way: the side panel open, the charts folded (D43). The visitor
+    // can change both from there; these folds are remembered like any other.
+    setPanelFolded(false)
+    setChartsFolded(true)
     // The population chosen in the start window is the config's: the New world slider shows it,
-    // and Reset keeps it.
-    const first = { ...config, initialPopulation: population }
+    // and Reset keeps it. Unchanged, the config stays the scenario's own object, so the panel doesn't
+    // offer "Scenario defaults" for a change nobody made (it compares by identity).
+    const first = population === config.initialPopulation ? config : { ...config, initialPopulation: population }
     setConfig(first)
     client.start(first, seed)
     // The controls' state may have moved behind the window (the Space key works anywhere): resend it,
@@ -91,8 +96,19 @@ export function App() {
     controls.changeSpeed(controls.speedIndex)
   }
   // Until then the page can be seen but not used (inert: no clicks, no focus, hidden from screen readers).
+  // Choosing a scenario in the start window: its settings, shown in the panel behind, but no world
+  // yet (unlike chooseScenario below, which starts one). Create life then starts from this config.
+  const previewScenario = (id: string) => {
+    setScenarioId(id)
+    setConfig(findScenario(id).config)
+  }
   const startDialog = !started && (
-    <StartDialog initial={{ seed: firstSeed, population: config.initialPopulation }} onStart={start} beside={!narrow && !panelFolded} />
+    <StartDialog
+      initial={{ seed: firstSeed, population: config.initialPopulation }}
+      scenario={scenario}
+      onScenarioChange={previewScenario}
+      onStart={start}
+    />
   )
 
   // Same pattern as the controls (D15): the handler updates the state AND tells the worker.
@@ -108,6 +124,12 @@ export function App() {
     setConfig(next.config)
     client.send({ type: 'init', config: next.config, seed: randomSeed() })
   }
+
+  // Behind the start window both the side panel and the charts are shown folded: nothing there can be
+  // used yet (the scenario is chosen in the window's Settings). Create life then opens the panel and
+  // leaves the charts folded (start, above).
+  const showPanelFolded = panelFolded || !started
+  const showChartsFolded = chartsFolded || !started
 
   const scenarioPicker = <ScenarioPicker scenario={scenario} onChoose={chooseScenario} />
   const environment = <EnvironmentPanel config={config} baseline={scenario.config} onChange={changeConfig} />
@@ -149,7 +171,7 @@ export function App() {
 
   return (
     <>
-      <main className={panelFolded ? 'app panel-folded' : 'app'} inert={!started}>
+      <main className={showPanelFolded ? 'app panel-folded' : 'app'} inert={!started}>
         <SimulationCanvas client={client} tool={tool} lens={lens} />
         <ToolPicker tool={tool} onChange={setTool} />
         <LensLegend client={client} lens={lens} />
@@ -158,8 +180,8 @@ export function App() {
         <div className="stage-controls" style={started ? undefined : { visibility: 'hidden' }}>
           <Controls controls={controls} />
         </div>
-        <StatsPanel client={client} folded={chartsFolded} onToggleFold={() => setChartsFolded(!chartsFolded)} lens={lens} onLensChange={setLens} />
-        {panelFolded ? (
+        <StatsPanel client={client} folded={showChartsFolded} onToggleFold={() => setChartsFolded(!chartsFolded)} lens={lens} onLensChange={setLens} />
+        {showPanelFolded ? (
           // Folded: a thin strip; the whole strip is the button that unfolds it.
           <aside className="panel folded" aria-label="Scenario and environment">
             <button type="button" className="panel-unfold" onClick={() => setPanelFolded(false)} aria-expanded={false} aria-label="Open the menu: scenario and environment">
