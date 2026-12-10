@@ -1019,3 +1019,78 @@ to "Source on GitHub", and the same text in the README. No terms and conditions.
 - **To revisit if anything starts collecting data:** analytics, a contact form, saving worlds
   online, or server access logs (they hold IP addresses). The site's Caddy block keeps no log; a
   global Caddy setting could still turn logging on.
+
+## D42 — Predators: hunters that prey flee and that breed slowly
+
+**Context.** A first step towards predation: something besides food that selects on speed and vision,
+and a second kind of creature in the dish.
+
+**Decision.** Predators are a separate kind of creature, not organisms with a flag
+(`sim/predators.ts`, settings in `config.predator`):
+
+- **No genes.** Every predator is the same, so the config is the whole of what a predator is.
+  They eat organisms, never pellets.
+- **Hunting:** a predator chases the nearest organism within its vision. It steers exactly like an
+  organism, slowing down to turn (D40), using code moved to `sim/movement.ts` and shared by both.
+  A catch removes the organism, gives 40 energy, and is followed by 120 ticks of rest to digest. That
+  rest caps how fast one predator can empty the dish.
+- **Life and death:** a flat upkeep (0.1 a tick) whatever it does; it dies when out of energy or at
+  6,000 ticks of age.
+- **Breeding:** it splits like an organism, but far more slowly. It must be 1,500 ticks old (organisms:
+  600) and hold 300 energy, about five catches saved up (organisms: 40–200). Each split costs 40
+  (organisms: 10), then the rest is shared with the child, an exact copy.
+- **Arriving:** by hand with the predator tool (P), or at the start through `initialPredators`
+  (the Predators scenario: Balanced plus 3).
+
+**Prey flee, as much as their caution gene says.** A new gene, caution (0–1): an organism drops
+everything and steers straight away from a predator once it comes within caution × vision.
+0 never flees; 1 flees any predator it sees. Fleeing comes before food.
+
+- **Its cost is meals lost:** a cautious organism leaves food whenever a predator is near. There is
+  no running cost. Without predators the gene does nothing and drifts, like hue.
+- **Measured** (Balanced, 10 seeds, 30,000 ticks; 3 predators kept alive by the test script):
+
+  | | Caution | Speed | Vision | Population |
+  |---|---|---|---|---|
+  | No predators | 0.38 | 1.98 | 77 | 57 |
+  | 3 predators | 0.50 | 2.42 | 83 | 43 |
+
+  Caution does not run to 1. It rose on average, but unevenly: seed by seed the difference ran from
+  −0.11 to +0.83. With 10 seeds that is weak evidence. Speed answered most clearly, evolving past the
+  predators' speed (2). Most seeds keep roughly the caution of the founder family that took over
+  (D39: little variation to select from).
+- **Fleeing cuts catches by more than half:** before breeding existed, predators caught 61–64% fewer organisms when
+  prey fled (5 seeds, 6,000 ticks, 1 or 3 predators); some starved.
+
+**Seen on screen.** Predators are near-black darts with two forward eyes (organisms have one); the
+eyes shut while digesting, and a hungry predator fades. The line above the dish counts them while
+there are any. The Population chart draws them against a new right-hand scale (`axis: 'right'` in
+`render/chart.ts`): a few predators beside hundreds of pellets would otherwise lie flat on zero. Its
+labels take the line's colour and draw no gridlines, and it leaves some headroom (×1.2), so a steady
+count doesn't sit on the chart's top edge.
+
+**Determinism.** A world with no predators draws nothing extra from the RNG for them, and initial
+predators are placed after the organisms. But the new gene adds draws to every founder and birth, so
+**every seed grows a different world than before.**
+
+**Consequences.**
++ Predation selects on speed and vision, and caution gives prey a real trade-off to evolve.
+− **Predators rarely last.** With breeding (Predators scenario, 10 seeds, 30,000 ticks), they boom
+  and bust: the prey dip, predators multiply (up to 16–18), then starve back to zero.
+
+  | Breeding threshold | Predators died out | Prey died out |
+  |---|---|---|
+  | 200 | 8 of 10 | 1 of 10 |
+  | 300 (chosen) | 8 of 10 | 1 of 10 |
+  | 400 | 7 of 10 | 1 of 10 |
+
+  This is the classic instability of small predator–prey systems, not a bug: each swing comes closer
+  to zero, until one reaches it. Nothing slows a boom until the prey run out.
+− Predators and prey find each other by scanning every one of the other kind: fine for a handful of
+  predators. Many would call for a spatial grid over organisms, as for food (D13).
+- **Next, to try:** predator interference ("standoffs": two predators that meet both stop for a while,
+  still burning energy). It costs nothing when predators are few, and brakes a boom before it
+  overshoots. Alternatives: shared kills, territories, refuges for prey, or predators with genes.
+- Left for later: metabolism's √ trade-off favours the floor once the dish is full, since then each
+  organism only just breaks even (energy gained ÷ burned ≈ 1, measured). A "pace of life" trade-off
+  could give it a reason to rise.
