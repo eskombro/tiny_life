@@ -35,6 +35,7 @@ function addOrganism(world: World, energy: number, age = 0): Organism {
     lastSplitTick: -1,
     generation: 3,
     parentId: null,
+    family: 0,
     genes: GENES,
     traits: express(GENES),
   }
@@ -78,6 +79,14 @@ describe('reproduction', () => {
     expect(child.parentId).toBe(parent.id)
     expect(child.generation).toBe(parent.generation + 1)
     expect(child.age).toBe(0) // born this tick and did not act yet
+  })
+
+  it('passes the family down unchanged (D47)', () => {
+    const world = emptyWorld()
+    const parent = addOrganism(world, 200)
+    parent.family = 4
+    step(world)
+    expect(world.organisms[1].family).toBe(4)
   })
 
   it('places the child next to its parent', () => {

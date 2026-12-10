@@ -1227,3 +1227,32 @@ ended at all.
 so the window can appear up to a quarter of a second after the world stops. Behind the window the
 page is inert, as behind the start window. Left for later: a way to look at the charts of an ended run
 before going back.
+
+## D47 — Founder families: who descends from whom, as a stacked chart
+
+**Context.** The family lens colours organisms by their hue gene, a lineage marker, but colours drift
+and repeat: the dish can't say which founders' lines are still alive, or when the others died out.
+
+**Decision.**
+- **Every organism carries its founder's index** (`Organism.family`, 0…N−1), inherited unchanged.
+  The world keeps one `Family` per founder: its hue gene at founding, the family's colour on charts.
+  No new families ever appear (organisms only come from splits).
+- **The history counts each family's living members**: one extra column per family, after the
+  STAT columns. The history's row width is now a property (`HistoryData.stride`), since the number of
+  families differs between worlds; rows merge as before (a family's count is averaged like the rest,
+  so the families of a merged row still add up to its population).
+- **A Families tab** stacks one band per family, in founding order (bands never swap places as
+  families grow), each in its founder's colour, with a hairline between bands. The title counts the
+  families left. The chart (chart.ts) gained a stacked mode: no lines, the y axis spans the total, and
+  the hover readout lists only the five largest families there, then "and N more · alive · total".
+- **A founder-family chart, not a full tree**: one number per organism and one column per founder,
+  instead of a record of every dead ancestor. A tree of the living (common ancestors, branching) is
+  left for later.
+
+**Seen.** Balanced, 16 founders: 4 families left by tick 9,000, two of them holding most of the dish;
+the takeover happens in the first ~3,000 ticks (as D43 measured).
+
+**Consequences.** Memory: 512 rows × (17 + families) numbers; 70 KB with 16 founders, 1.3 MB with the
+slider's 300, copied to the page a few times a second while the charts are open. Colours come from
+hue genes, so two families can look alike (hues h and 360 − h share a colour, D27); the hairlines
+and the readout tell them apart.

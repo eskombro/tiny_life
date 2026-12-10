@@ -20,6 +20,9 @@
  * far smaller numbers than the rest (3 predators beside 200 pellets). The right labels take that
  * series' colour, so it's clear which line they belong to, and draw no gridlines: the gridlines are
  * the left scale's, and a second set that doesn't line up would be noise.
+ *
+ * A chart can instead be stacked (stacked: true): each series is a filled band on top of the ones
+ * before it, so the top edge is their total (founder families, D47). No lines, washes or right scale.
  */
 
 import { toneColor, toneOf } from './climate.ts'
@@ -57,6 +60,8 @@ export interface ChartData {
    * to a round number above the highest value, and grows with the data. (The right scale always grows.)
    */
   yRange?: readonly [number, number]
+  /** Draw the series as bands stacked on one another (left scale only), instead of lines. */
+  stacked?: boolean
 }
 
 /** The y axis: the range it covers, and where its gridlines go. */
@@ -172,6 +177,15 @@ export function yAxis(data: ChartData, plotHeight: number, side: 'left' | 'right
     return { min, max, ticks: niceTicksWithin(min, max, maxTicks) }
   }
   let max = 0
+  if (data.stacked && side === 'left') {
+    for (let i = 0; i < data.x.length; i++) {
+      let total = 0
+      for (const s of data.series) if (!Number.isNaN(s.values[i])) total += s.values[i]
+      if (total > max) max = total
+    }
+    const ticks = niceTicks(max, maxTicks)
+    return { min: 0, max: ticks[ticks.length - 1], ticks }
+  }
   for (const s of data.series) {
     if ((s.axis ?? 'left') !== side) continue
     for (const arr of [s.values, s.high]) {
@@ -271,8 +285,12 @@ export function drawChart(
   ctx.beginPath()
   ctx.rect(area.left, area.top - 2, area.width, area.height + 4)
   ctx.clip()
-  for (const s of data.series) if (s.low && s.high) drawRange(ctx, data.x, s.low, s.high, s.color, px, pyOf(s))
-  for (const s of data.series) drawLine(ctx, data.x, s.values, s.color, px, pyOf(s))
+  if (data.stacked) {
+    drawStack(ctx, data, px, py)
+  } else {
+    for (const s of data.series) if (s.low && s.high) drawRange(ctx, data.x, s.low, s.high, s.color, px, pyOf(s))
+    for (const s of data.series) drawLine(ctx, data.x, s.values, s.color, px, pyOf(s))
+  }
   ctx.restore()
 
   // Hover: a crosshair at the point, and a dot on each series, ringed with the surface colour.
@@ -284,7 +302,8 @@ export function drawChart(
     ctx.moveTo(x, area.top)
     ctx.lineTo(x, area.top + area.height)
     ctx.stroke()
-    for (const s of data.series) {
+    // Stacked bands need no dots: the readout says what is under the crosshair.
+    for (const s of data.stacked ? [] : data.series) {
       const v = s.values[hover]
       if (Number.isNaN(v)) continue
       ctx.beginPath()
@@ -334,4 +353,38 @@ function drawRange(
   ctx.fillStyle = color
   ctx.fill()
   ctx.globalAlpha = 1
+}
+
+/**
+ * Stacked bands: each series filled from the running total of the ones before it up to that total plus
+ * its own values, in series order (the first sits on the baseline). A hairline in the page colour along
+ * each band's top keeps neighbours of similar colour apart. NaN counts as 0.
+ */
+function drawStack(ctx: CanvasRenderingContext2D, data: ChartData, px: Scale, py: Scale): void {
+  const n = data.x.length
+  if (n < 2) return
+  const below = new Float64Array(n)
+  const top = new Float64Array(n)
+  for (const s of data.series) {
+    let any = false
+    for (let i = 0; i < n; i++) {
+      const v = Number.isNaN(s.values[i]) ? 0 : s.values[i]
+      top[i] = below[i] + v
+      if (v > 0) any = true
+    }
+    if (any) {
+      ctx.beginPath()
+      for (let i = 0; i < n; i++) ctx.lineTo(px(data.x[i]), py(top[i]))
+      for (let i = n - 1; i >= 0; i--) ctx.lineTo(px(data.x[i]), py(below[i]))
+      ctx.closePath()
+      ctx.fillStyle = s.color
+      ctx.fill()
+      ctx.beginPath()
+      for (let i = 0; i < n; i++) ctx.lineTo(px(data.x[i]), py(top[i]))
+      ctx.strokeStyle = CHART_COLORS.surface
+      ctx.lineWidth = 1
+      ctx.stroke()
+    }
+    below.set(top)
+  }
 }

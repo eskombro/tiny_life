@@ -42,9 +42,20 @@ export interface Organism {
   generation: number
   /** The parent's id, or null for the initial population. The basis for lineages later. */
   parentId: number | null
+  /**
+   * Which founder it descends from: the founder's index in the initial population (0, 1, 2…),
+   * inherited unchanged by every descendant. An index into world.families (D47).
+   */
+  family: number
   genes: Genes
   /** Expressed once at birth from `genes`: traits never change during a life. */
   traits: Traits
+}
+
+/** A founder's family: everyone descended from one member of the initial population. */
+export interface Family {
+  /** The founder's hue gene, in degrees: the family's colour on charts (descendants drift from it). */
+  hue: number
 }
 
 export interface Food {
@@ -74,6 +85,11 @@ export interface World {
   /** Next id to hand out. A counter, so ids are deterministic too. */
   nextId: number
   organisms: Organism[]
+  /**
+   * One entry per founder, in founding order (an organism's `family` indexes it). Fixed once the world
+   * is created: no new families appear, since organisms only ever come from splits (D47).
+   */
+  families: Family[]
   /** Hunters of organisms, added by hand (predators.ts). Empty unless the user adds some. */
   predators: Predator[]
   food: Food[]
@@ -115,6 +131,7 @@ export function createWorld(config: SimConfig, seed: number): World {
     rng: Rng.fromSeed(seed),
     nextId: 1,
     organisms: [],
+    families: [],
     predators: [],
     food: [],
     foodGrid: new SpatialGrid<Food>(config.width, config.height, FOOD_GRID_CELL_SIZE),
@@ -122,7 +139,11 @@ export function createWorld(config: SimConfig, seed: number): World {
   // Order matters for determinism: food first, then organisms, then predators, each in a fixed loop.
   // Predators come last, so worlds without any draw exactly what they drew before predators existed.
   plantStartingFood(world)
-  for (let i = 0; i < config.initialPopulation; i++) world.organisms.push(spawnInitialOrganism(world))
+  for (let i = 0; i < config.initialPopulation; i++) {
+    const founder = spawnInitialOrganism(world, i)
+    world.organisms.push(founder)
+    world.families.push({ hue: founder.traits.hue })
+  }
   for (let i = 0; i < config.initialPredators; i++) {
     const x = world.rng.range(0, config.width)
     const y = world.rng.range(0, config.height)
@@ -383,7 +404,7 @@ function removeFood(world: World, food: Food): void {
  * Ages are staggered (0 to maxAge/2): if everyone started at 0, the whole founding population
  * would die of old age on the same tick, an artefact of the setup rather than of evolution.
  */
-function spawnInitialOrganism(world: World): Organism {
+function spawnInitialOrganism(world: World, family: number): Organism {
   const { rng, config } = world
   const genes = randomGenes(rng)
   return {
@@ -397,6 +418,7 @@ function spawnInitialOrganism(world: World): Organism {
     lastSplitTick: -1,
     generation: 0,
     parentId: null,
+    family,
     genes,
     traits: express(genes),
   }
@@ -427,6 +449,7 @@ function reproduce(world: World, parent: Organism): Organism {
     lastSplitTick: -1,
     generation: parent.generation + 1,
     parentId: parent.id,
+    family: parent.family,
     genes,
     traits: express(genes),
   }

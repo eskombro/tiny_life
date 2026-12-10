@@ -6,7 +6,8 @@ import { createWorld, step } from '../sim/world.ts'
 import { GENE_DEFS } from '../sim/genome.ts'
 import { STAT } from '../sim/stats.ts'
 import { climateOf } from './climate.ts'
-import { column, eventBands, populationChart, rowTicks, traitCharts } from './historyCharts.ts'
+import { column, eventBands, familiesAlive, familiesChart, populationChart, rowTicks, traitCharts } from './historyCharts.ts'
+import { HISTORY_CAPACITY } from '../sim/history.ts'
 
 function historyOf(config = DEFAULT_CONFIG, ticks = 100) {
   const world = createWorld(config, 1)
@@ -72,5 +73,28 @@ describe('history → chart data', () => {
     expect(s.low![0]).toBeCloseTo(mean - sd)
     expect(s.high![0]).toBeCloseTo(mean + sd)
     expect(s.format!(1.234)).toBe('1.23')
+  })
+})
+
+describe('familiesChart (D47)', () => {
+  it('stacks one series per founder family, in its founder’s colour, adding up to the population', () => {
+    const world = createWorld(DEFAULT_CONFIG, 1)
+    const history = new History(HISTORY_CAPACITY, world.families.length)
+    history.record(world)
+    for (let i = 0; i < 2000; i++) {
+      step(world)
+      history.record(world)
+    }
+    const data = history.export(world)
+    const chart = familiesChart(data)
+    expect(chart.stacked).toBe(true)
+    expect(chart.series).toHaveLength(DEFAULT_CONFIG.initialPopulation)
+    const population = column(data, 'population')
+    for (let i = 0; i < data.length; i++) {
+      const total = chart.series.reduce((sum, s) => sum + s.values[i], 0)
+      expect(total).toBeCloseTo(population[i], 9)
+    }
+    const living = new Set(world.organisms.map((o) => o.family)).size
+    expect(familiesAlive(chart)).toBe(living)
   })
 })

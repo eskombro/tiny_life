@@ -9,6 +9,7 @@ import { STAT, TRACKED_TRAITS, type StatName, type TrackedTrait } from '../sim/s
 import type { ChartBand, ChartData } from './chart.ts'
 import { climateOf } from './climate.ts'
 import { traitColor } from './lens.ts'
+import { organismColor } from './organismColor.ts'
 
 /**
  * Series colours, checked with a palette validator against a light surface: both inside the
@@ -24,7 +25,7 @@ export const SERIES_COLORS = {
 /** One column of the history (e.g. STAT.population), as an array with one value per row. */
 export function column(history: HistoryData, stat: StatName): Float64Array {
   const out = new Float64Array(history.length)
-  for (let i = 0; i < history.length; i++) out[i] = history.rows[i * STAT.stride + STAT[stat]]
+  for (let i = 0; i < history.length; i++) out[i] = history.rows[i * history.stride + STAT[stat]]
   return out
 }
 
@@ -51,7 +52,7 @@ export function eventBands(history: HistoryData, end: number): ChartBand[] {
 
 /** Whether any predator was alive at any point of the run: if never, the chart leaves the line out. */
 function hasPredators(history: HistoryData): boolean {
-  for (let i = 0; i < history.length; i++) if (history.rows[i * STAT.stride + STAT.predators] > 0) return true
+  for (let i = 0; i < history.length; i++) if (history.rows[i * history.stride + STAT.predators] > 0) return true
   return false
 }
 
@@ -126,4 +127,30 @@ export function traitCharts(history: HistoryData): TraitChart[] {
       },
     }
   })
+}
+
+/**
+ * Founder families (D47): how many living organisms descend from each founder, stacked, so the top
+ * edge is the whole population. In founding order (stable: bands don't swap places as families grow);
+ * each in its founder's colour, as the family lens draws its descendants on the dish (they drift from it).
+ */
+export function familiesChart(history: HistoryData): ChartData {
+  const x = rowTicks(history)
+  const end = x.length > 0 ? x[x.length - 1] : 0
+  return {
+    x,
+    stacked: true,
+    series: history.familyHues.map((hue, f) => {
+      const values = new Float64Array(history.length)
+      for (let i = 0; i < history.length; i++) values[i] = history.rows[i * history.stride + STAT.stride + f]
+      return { label: `Family ${f + 1}`, color: organismColor(hue), values }
+    }),
+    bands: eventBands(history, end),
+  }
+}
+
+/** The families still alive in the latest row of a families chart (a merged row's count may be a fraction). */
+export function familiesAlive(data: ChartData): number {
+  const last = data.x.length - 1
+  return last < 0 ? 0 : data.series.filter((s) => s.values[last] >= 0.5).length
 }

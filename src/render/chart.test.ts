@@ -90,3 +90,19 @@ describe('plotArea', () => {
     expect(plotArea(400, 200, true).left).toBe(plotArea(400, 200).left)
   })
 })
+
+describe('yAxis, stacked', () => {
+  it('reaches above the highest total, not the highest single series', () => {
+    const data: ChartData = {
+      x: [0, 1, 2],
+      bands: [],
+      stacked: true,
+      series: [
+        { label: 'a', color: '#000', values: [10, 40, 20] },
+        { label: 'b', color: '#000', values: [10, 30, NaN] },
+      ],
+    }
+    expect(yAxis(data, 120).max).toBeGreaterThanOrEqual(70)
+    expect(yAxis(data, 120).max).toBeLessThan(100)
+  })
+})

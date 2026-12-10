@@ -75,3 +75,13 @@ export function measure(world: World, out: Float64Array): void {
     out[STAT[`${trait}Sd`]] = Math.sqrt(squares / n) // spread of the population itself, not an estimate
   }
 }
+
+/**
+ * Write the number of living members of each founder family into `out`, from `offset` on: one column
+ * per family, in founding order (world.families). Kept apart from STAT because the number of families
+ * differs from world to world (D47).
+ */
+export function measureFamilies(world: World, out: Float64Array, offset: number): void {
+  out.fill(0, offset, offset + world.families.length)
+  for (const org of world.organisms) out[offset + org.family]++
+}

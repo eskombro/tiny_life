@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { populationChart, traitCharts } from '../render/historyCharts.ts'
+import { familiesAlive, familiesChart, populationChart, traitCharts } from '../render/historyCharts.ts'
 import type { HistoryData } from '../sim/history.ts'
 import type { SimulationClient } from './simulationClient.ts'
 import type { Lens } from '../render/lens.ts'
@@ -14,6 +14,7 @@ const REFRESH_MS = 250
 const VIEWS = [
   { id: 'population', label: 'Population' },
   { id: 'traits', label: 'Traits' },
+  { id: 'families', label: 'Families' },
 ] as const
 type View = (typeof VIEWS)[number]['id']
 
@@ -22,6 +23,7 @@ type View = (typeof VIEWS)[number]['id']
  *   - Population: organisms and food.
  *   - Traits: one small chart per evolving trait. Their units differ (speed ≈ 2, vision ≈ 60), so they
  *     can't share a y axis; side-by-side charts with a common time axis compare them honestly.
+ *   - Families: the living descendants of each founder, stacked (D47).
  * Pulls the stats history from the worker a few times a second (D19).
  *
  * Foldable (on desktop): folded, only the tab row stays, the dish takes the room, and the history is
@@ -50,6 +52,7 @@ export function StatsPanel(props: {
   // Build chart data only when a new history arrives (or the view changes), not on every hover.
   const population = useMemo(() => (history && view === 'population' ? populationChart(history) : null), [history, view])
   const traits = useMemo(() => (history && view === 'traits' ? traitCharts(history) : null), [history, view])
+  const families = useMemo(() => (history && view === 'families' ? familiesChart(history) : null), [history, view])
 
   // Unfolding from a tab opens that view; the fold button keeps the current one.
   const choose = (id: View) => {
@@ -92,6 +95,13 @@ export function StatsPanel(props: {
       )}
       {!folded && !history && <p className="muted">Collecting…</p>}
       {!folded && population && <TimeChart title={population.series.length > 2 ? "Organisms, predators and food" : "Organisms and food"} data={population} />}
+      {!folded && families && (
+        <TimeChart
+          title={`Founder families · ${familiesAlive(families)} of ${families.series.length} left`}
+          note="Living descendants of each founder, stacked; each in its founder’s colour"
+          data={families}
+        />
+      )}
       {!folded && traits && (
         <div className="stats-grid">
           {traits.map((c) => (

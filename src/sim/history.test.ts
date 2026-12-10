@@ -106,3 +106,32 @@ describe('History', () => {
     expect(() => new History(5)).toThrow(RangeError)
   })
 })
+
+describe('History: founder families (D47)', () => {
+  it('adds one column per family, after the STAT columns, counting the living members', () => {
+    const w = createWorld(DEFAULT_CONFIG, 1)
+    const history = new History(HISTORY_CAPACITY, w.families.length)
+    history.record(w)
+    const data = history.export(w)
+    expect(data.stride).toBe(STAT.stride + DEFAULT_CONFIG.initialPopulation)
+    expect(data.familyHues).toEqual(w.families.map((f) => f.hue))
+    // At tick 0 every founder is its own family of one.
+    expect([...data.rows.subarray(STAT.stride, data.stride)]).toEqual(new Array(DEFAULT_CONFIG.initialPopulation).fill(1))
+  })
+
+  it('family counts always add up to the population, merged rows included', () => {
+    const w = createWorld(DEFAULT_CONFIG, 2)
+    const history = new History(8, w.families.length) // small: rows merge many times
+    history.record(w)
+    for (let t = 0; t < 3000; t++) {
+      step(w)
+      history.record(w)
+    }
+    const data = history.export(w)
+    for (let i = 0; i < data.length; i++) {
+      const row = data.rows.subarray(i * data.stride, (i + 1) * data.stride)
+      const families = row.subarray(STAT.stride).reduce((a, b) => a + b, 0)
+      expect(families).toBeCloseTo(row[STAT.population], 9)
+    }
+  })
+})

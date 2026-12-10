@@ -7,7 +7,7 @@
  * the same reason src/sim stays pure.
  */
 
-import { History } from '../sim/history.ts'
+import { History, HISTORY_CAPACITY } from '../sim/history.ts'
 import { describeOrganism, findOrganism } from '../sim/inspect.ts'
 import { addPredator } from '../sim/predators.ts'
 import { takeSnapshot } from '../sim/snapshot.ts'
@@ -26,7 +26,7 @@ export class SimulationHost {
   private world: World | null = null
   private paused = false
   private selection: Selection | null = null
-  private history = new History()
+  private history = new History(HISTORY_CAPACITY)
   private summary = new SummaryRecorder()
   /** Set once nothing is left alive: the world then stays as it ended, and no longer ticks (D46). */
   private ended: RunSummary | null = null
@@ -120,7 +120,7 @@ export class SimulationHost {
   private newWorld(world: World): void {
     this.world = world
     this.selection = null
-    this.history = new History()
+    this.history = new History(HISTORY_CAPACITY, world.families.length)
     this.history.record(world) // tick 0
     this.summary = new SummaryRecorder()
     this.summary.record(world)

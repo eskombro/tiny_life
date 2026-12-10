@@ -19,14 +19,17 @@
  * filling up (see export()).
  */
 
-import { measure, STAT } from './stats.ts'
+import { measure, measureFamilies, STAT } from './stats.ts'
 import type { TimelineEvent } from './config.ts'
 import type { World } from './world.ts'
 
 /** Ticks between two measurements of the world. */
 export const SAMPLE_INTERVAL = 10
 
-/** Rows kept at most. Even, so rows always merge in pairs. 512 rows × 14 numbers × 8 bytes ≈ 57 KB. */
+/**
+ * Rows kept at most. Even, so rows always merge in pairs. 512 rows × 8 bytes × row width: ≈ 70 KB for
+ * the STAT columns and 16 families, ≈ 1.3 MB with the population slider's maximum of 300 founders.
+ */
 export const HISTORY_CAPACITY = 512
 
 /** What the page receives: plain data, rows laid out as in STAT. */
@@ -35,9 +38,16 @@ export interface HistoryData {
   seed: number
   /** Ticks covered by each row. */
   bucketTicks: number
+  /**
+   * Numbers per row: STAT.stride, then one column per founder family (living members), from
+   * column STAT.stride on (D47). Read rows with this, never with STAT.stride.
+   */
+  stride: number
+  /** Each founder family's colour (its founder's hue gene), in column order. */
+  familyHues: number[]
   /** Number of rows. */
   length: number
-  /** `length` rows of STAT.stride numbers. The last one may cover a bucket that isn't full yet. */
+  /** `length` rows of `stride` numbers. The last one may cover a bucket that isn't full yet. */
   rows: Float64Array<ArrayBuffer>
   /** Timeline events applied so far, for labelling charts. */
   events: TimelineEvent[]
@@ -49,17 +59,23 @@ export class History {
   private length = 0
   private readonly rows: Float64Array
   /** The bucket being filled: the running average of its first `pendingCount` samples. */
-  private readonly pending = new Float64Array(STAT.stride)
+  private readonly pending: Float64Array
   private pendingCount = 0
-  private readonly sample = new Float64Array(STAT.stride)
+  private readonly sample: Float64Array
   private samplesTaken = 0
 
   private readonly capacity: number
+  /** Numbers per row: the STAT columns, then one per family. */
+  private readonly stride: number
 
-  constructor(capacity = HISTORY_CAPACITY) {
+  /** `families`: how many founder families the world has (world.families.length), one column each. */
+  constructor(capacity = HISTORY_CAPACITY, families = 0) {
     this.capacity = capacity
     if (capacity < 2 || capacity % 2 !== 0) throw new RangeError(`capacity must be even and ≥ 2, got ${capacity}`)
-    this.rows = new Float64Array(capacity * STAT.stride)
+    this.stride = STAT.stride + families
+    this.rows = new Float64Array(capacity * this.stride)
+    this.pending = new Float64Array(this.stride)
+    this.sample = new Float64Array(this.stride)
   }
 
   /**
@@ -69,19 +85,20 @@ export class History {
   record(world: World): void {
     if (world.tick !== this.samplesTaken * SAMPLE_INTERVAL) return
     measure(world, this.sample)
+    measureFamilies(world, this.sample, STAT.stride)
     this.add(this.sample)
   }
 
-  /** Add one sample (a row of STAT.stride numbers). Public for tests; the app uses record(). */
+  /** Add one sample (a row of `stride` numbers). Public for tests; the app uses record(). */
   add(sample: Float64Array): void {
     this.samplesTaken++
     if (this.pendingCount === 0) this.pending.set(sample)
-    else merge(this.pending, 0, this.pending, 0, this.pendingCount, sample, 0, 1)
+    else merge(this.stride, this.pending, 0, this.pending, 0, this.pendingCount, sample, 0, 1)
     this.pendingCount++
 
     if (this.pendingCount < this.bucketSamples) return
     // The bucket is complete: it becomes a row.
-    this.rows.set(this.pending, this.length * STAT.stride)
+    this.rows.set(this.pending, this.length * this.stride)
     this.length++
     this.pendingCount = 0
     if (this.length === this.capacity) this.halve()
@@ -89,10 +106,10 @@ export class History {
 
   /** Merge rows in pairs: (0,1) → 0, (2,3) → 1, … Buckets double in length. */
   private halve(): void {
-    const s = STAT.stride
+    const s = this.stride
     for (let i = 0; i < this.capacity / 2; i++) {
       // Row i is written after rows 2i and 2i+1 are read (i ≤ 2i), so merging in place is safe.
-      merge(this.rows, i * s, this.rows, 2 * i * s, 1, this.rows, (2 * i + 1) * s, 1)
+      merge(s, this.rows, i * s, this.rows, 2 * i * s, 1, this.rows, (2 * i + 1) * s, 1)
     }
     this.length = this.capacity / 2
     this.bucketSamples *= 2
@@ -100,7 +117,7 @@ export class History {
 
   /** A copy for the page: the complete rows, plus the bucket being filled, if it has any samples. */
   export(world: World): HistoryData {
-    const s = STAT.stride
+    const s = this.stride
     const length = this.length + (this.pendingCount > 0 ? 1 : 0)
     const rows = new Float64Array(length * s)
     rows.set(this.rows.subarray(0, this.length * s))
@@ -108,6 +125,8 @@ export class History {
     return {
       seed: world.seed,
       bucketTicks: this.bucketSamples * SAMPLE_INTERVAL,
+      stride: s,
+      familyHues: world.families.map((f) => f.hue),
       length,
       rows,
       events: world.timeline.slice(0, world.eventsApplied),
@@ -116,15 +135,17 @@ export class History {
 }
 
 /**
- * out = merge of row a (standing for `wa` samples) and row b (`wb` samples): weighted means, except
- * for the population's min and max. `out` may be the same memory as `a` or `b`.
+ * out = merge of row a (standing for `wa` samples) and row b (`wb` samples), rows of `stride` numbers:
+ * weighted means (family counts too), except for the population's min and max. `out` may be the same
+ * memory as `a` or `b`.
  */
 function merge(
+  stride: number,
   out: Float64Array, o: number,
   a: Float64Array, ai: number, wa: number,
   b: Float64Array, bi: number, wb: number,
 ): void {
-  for (let c = 0; c < STAT.stride; c++) {
+  for (let c = 0; c < stride; c++) {
     const x = a[ai + c]
     const y = b[bi + c]
     if (c === STAT.populationMin) out[o + c] = Math.min(x, y)

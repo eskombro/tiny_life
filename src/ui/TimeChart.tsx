@@ -9,6 +9,9 @@ function formatOf(series: ChartSeries): (v: number) => string {
   return (v) => (Number.isNaN(v) ? '–' : f(v))
 }
 
+/** How many families a stacked chart's readout lists, largest first, before "and N more". */
+const STACK_READOUT_ROWS = 5
+
 /** The hovered point, as the mouse or the keyboard chose it (see TimeChart). */
 type Hover = { by: 'pointer'; px: number } | { by: 'keyboard'; tick: number } | null
 
@@ -94,7 +97,7 @@ export function TimeChart({ title, note, data }: { title: string; note?: string;
           Tick {ticksFormat.format(tick)}
           {band && <span className="muted"> · {band.label}</span>}
         </div>
-        {data.series.map((s) => {
+        {readoutSeries(data, hover).map((s) => {
           const f = formatOf(s)
           return (
             <div key={s.label} className="chart-readout-row">
@@ -107,14 +110,15 @@ export function TimeChart({ title, note, data }: { title: string; note?: string;
             </div>
           )
         })}
+        {data.stacked && <StackRest data={data} hover={hover} />}
       </div>
     )
   }
 
   const latest = data.x.length - 1
-  const summary = data.series
-    .map((s) => `${s.label} ${latest >= 0 ? formatOf(s)(s.values[latest]) : 'none'}`)
-    .join(', ')
+  const summary = data.stacked
+    ? `${latest >= 0 ? present(data, latest).length : 0} of ${data.series.length} alive`
+    : data.series.map((s) => `${s.label} ${latest >= 0 ? formatOf(s)(s.values[latest]) : 'none'}`).join(', ')
 
   return (
     <figure className="time-chart">
@@ -122,7 +126,7 @@ export function TimeChart({ title, note, data }: { title: string; note?: string;
         <span className="time-chart-title">{title}</span>
         {/* Legend: a line key per series (the chart draws lines), names in text colour. A single
             series needs none: the title says what it is, and an optional note says how to read it. */}
-        {data.series.length > 1 ? (
+        {data.series.length > 1 && !data.stacked ? (
           <span className="time-chart-legend">
             {data.series.map((s) => (
               <span key={s.label}>
@@ -151,5 +155,28 @@ export function TimeChart({ title, note, data }: { title: string; note?: string;
         {readout}
       </div>
     </figure>
+  )
+}
+
+/** A stacked chart's series that are there at row `i` (at least half a member, once rows are averaged), largest first. */
+function present(data: ChartData, i: number): ChartSeries[] {
+  return data.series.filter((s) => s.values[i] >= 0.5).sort((a, b) => b.values[i] - a.values[i])
+}
+
+/** The readout rows: every series of a line chart; the largest few of a stacked one. */
+function readoutSeries(data: ChartData, i: number): ChartSeries[] {
+  return data.stacked ? present(data, i).slice(0, STACK_READOUT_ROWS) : data.series
+}
+
+/** Under a stacked chart's readout: how many more there are, and the total. */
+function StackRest({ data, hover }: { data: ChartData; hover: number }) {
+  const shown = present(data, hover)
+  const total = shown.reduce((sum, s) => sum + s.values[hover], 0)
+  const more = shown.length - STACK_READOUT_ROWS
+  return (
+    <div className="chart-readout-row muted">
+      {more > 0 ? `and ${more} more · ` : ''}
+      {shown.length} alive · {Math.round(total)} organisms
+    </div>
   )
 }

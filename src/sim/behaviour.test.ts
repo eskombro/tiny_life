@@ -27,6 +27,7 @@ function addOrganism(world: World, x: number, y: number, heading = 0): Organism 
     lastSplitTick: -1,
     generation: 0,
     parentId: null,
+    family: 0,
     genes: MID_GENES,
     traits: express(MID_GENES),
   }
