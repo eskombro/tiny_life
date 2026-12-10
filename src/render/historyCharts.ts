@@ -80,7 +80,7 @@ export function populationChart(history: HistoryData): ChartData {
 const TRAIT_LABELS: Record<TrackedTrait, { title: string; unit: string; decimals: number }> = {
   speed: { title: 'Speed', unit: 'distance per tick', decimals: 2 },
   vision: { title: 'Vision', unit: 'radius', decimals: 0 },
-  metabolism: { title: 'Metabolism', unit: 'energy burn ×', decimals: 2 },
+  metabolism: { title: 'Metabolism', unit: 'pace of life ×', decimals: 2 },
   reproductionThreshold: { title: 'Reproduction threshold', unit: 'energy', decimals: 0 },
   caution: { title: 'Caution', unit: 'flees within this share of vision', decimals: 2 },
 }

@@ -106,11 +106,39 @@ describe('reproduction', () => {
 describe('ageing', () => {
   it('dies of old age at maxAge, even with plenty of energy', () => {
     const world = emptyWorld()
-    addOrganism(world, 50, DEFAULT_CONFIG.maxAge - 2)
-    step(world) // age maxAge - 1: still alive
+    const org = addOrganism(world, 50, DEFAULT_CONFIG.maxAge - 1.5 * express(GENES).metabolism)
+    step(world) // half a tick's ageing short of maxAge: still alive
     expect(world.organisms).toHaveLength(1)
-    step(world) // age maxAge: dies
+    step(world) // past maxAge: dies
     expect(world.organisms).toHaveLength(0)
+    expect(org.age).toBeGreaterThanOrEqual(DEFAULT_CONFIG.maxAge)
+  })
+
+  it('ages by its metabolism each tick: a fast body grows old sooner (D44)', () => {
+    const world = emptyWorld()
+    const slow = addOrganism(world, 50)
+    const fast = addOrganism(world, 50)
+    slow.traits = { ...slow.traits, metabolism: 0.5 }
+    fast.traits = { ...fast.traits, metabolism: 2 }
+    for (let i = 0; i < 10; i++) step(world)
+    expect(slow.age).toBeCloseTo(5)
+    expect(fast.age).toBeCloseTo(20)
+  })
+
+  it('so a fast body comes of age in fewer ticks', () => {
+    const ticksToSplit = (metabolism: number) => {
+      const world = emptyWorld({ maturity: 0.2 })
+      const org = addOrganism(world, THRESHOLD + 1000) // plenty: this is about time, not energy
+      org.traits = { ...org.traits, metabolism }
+      let ticks = 0
+      while (world.organisms.length === 1) {
+        step(world)
+        ticks++
+      }
+      return ticks
+    }
+    expect(ticksToSplit(2)).toBe(Math.ceil((0.2 * DEFAULT_CONFIG.maxAge) / 2))
+    expect(ticksToSplit(0.5)).toBe(4 * ticksToSplit(2))
   })
 
   it('staggers the ages of the initial population so they do not all die on the same tick', () => {
@@ -152,7 +180,7 @@ describe('resting after a split (breedingRest)', () => {
     step(world)
     const { energy, age } = parent
     step(world)
-    expect(parent.age).toBe(age + 1)
+    expect(parent.age).toBeCloseTo(age + parent.traits.metabolism)
     expect(parent.energy).toBeCloseTo(energy - energyBurned(parent.traits, 0, world.config.energy))
   })
 

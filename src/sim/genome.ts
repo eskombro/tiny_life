@@ -32,7 +32,7 @@ interface GeneDef {
 export const GENE_DEFS = {
   speed: { min: 0.5, max: 3, bounding: 'reflect', description: 'Maximum distance moved per tick (world units).' },
   vision: { min: 10, max: 120, bounding: 'reflect', description: 'Radius within which food is detected (world units).' },
-  metabolism: { min: 0.5, max: 2, bounding: 'reflect', description: 'Multiplier on the rate at which energy is burned.' },
+  metabolism: { min: 0.5, max: 2, bounding: 'reflect', description: 'The pace of life: multiplies the rate at which energy is burned and the rate at which the body ages.' },
   reproductionThreshold: { min: 40, max: 200, bounding: 'reflect', description: 'Energy required before reproducing.' },
   caution: {
     min: 0,

@@ -1130,3 +1130,42 @@ organisms (supersedes D39's 8).
 - **Start keeps the scenario's own config** unless the population was changed in Settings: the
   panel's "Scenario defaults" compares configs by identity, and a copy made on Start lit it up for a
   change nobody made.
+
+## D44 — Metabolism is the pace of life: it sets how fast an organism ages
+
+**Context.** D9 predicted metabolism would settle high in abundance and low in famine. It didn't: in
+every scenario it slid to its floor (×0.5). At a full dish a meal gives √m but costs m, so the
+thriftiest body always made the most of scarce food, and the gene did nothing worth watching.
+
+**Decision.** Two changes, each measured.
+- **Age is biological:** each tick an organism ages by its metabolism, not by 1 (`world.ts`). A ×2
+  body comes of age and dies of old age in half the ticks; a ×0.5 body lives twice as long but takes
+  twice as long to start breeding. Lifetime burn stays the same; what a fast body buys is time.
+- **Digestion is less stingy:** a meal gives `pelletEnergy × metabolism^digestionExponent`, now a
+  config value (`energy.digestionExponent`, 0.85; was a hard-coded √, 0.5). Still below 1, so a fast
+  body is always a little less efficient.
+
+**Measured** (mean metabolism, 8 seeds, Balanced, "hunted" = 4 predators kept in the dish from tick
+1,000; 20k–40k ticks):
+
+| Rule                    | Calm dish        | Hunted dish |
+| ----------------------- | ---------------- | ----------- |
+| Before (√, no clock)    | 0.61 (the floor) | 0.66        |
+| Clock only (√)          | 0.60             | 0.82        |
+| 0.85 only (no clock)    | 0.87             | 1.03        |
+| **Clock + 0.85 (kept)** | **0.74**         | **1.00**    |
+
+- The **exponent** lifts metabolism off the floor; the **clock** makes it depend on the world. In a
+  calm dish organisms live long enough for old age to matter, and a slow, long life wins. Under
+  predation few reach old age anyway, so dying early costs little and breeding early pays: a classic
+  "live fast, die young" result (r/K selection). This sets up the arms race with evolving predators.
+- Calm dishes still drift slowly down at 40k ticks (0.82 → 0.74 over the last 24k): the clock taxes a
+  fast pace where nothing else kills.
+- The patches scenario kept metabolism near ×1 even before this change (food comes in bursts).
+
+**Consequences.**
+- Every seed's run changes (energy gains and ages differ).
+- Ages are fractional: the inspector rounds them, and its hint says how fast this one ages. The chart
+  unit is now "pace of life ×"; the lens reads slow → fast.
+- Time to maturity and lifespan now differ between organisms while `config.maturity` and
+  `config.maxAge` stay world settings: they are in biological age.

@@ -29,7 +29,10 @@ export interface Organism {
   /** Direction of travel in radians (0 = right, π/2 = down: canvas y grows downwards). */
   heading: number
   energy: number
-  /** Ticks lived so far. */
+  /**
+   * Biological age, not ticks lived: it advances by the metabolism each tick (×0.5 to ×2), so a fast
+   * body comes of age sooner and dies of old age sooner, in ticks (D44). Fractional.
+   */
   age: number
   /** Ticks left resting after splitting (config.breedingRest): 0 = free to move. */
   restTicks: number
@@ -157,7 +160,7 @@ export function step(world: World): void {
     if (org.restTicks > 0) {
       org.restTicks--
       org.energy -= energyBurned(org.traits, 0, config.energy)
-      org.age++
+      org.age += org.traits.metabolism
       continue
     }
 
@@ -190,7 +193,7 @@ export function step(world: World): void {
 
     // Pay for this tick: living, seeing, and the distance actually moved.
     org.energy -= energyBurned(org.traits, distance, config.energy)
-    org.age++
+    org.age += org.traits.metabolism // the body clock (D44)
 
     // Reproduce once energy reaches this organism's (inherited) threshold, if it is an adult.
     // A young one keeps building energy and splits as soon as it comes of age.

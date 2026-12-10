@@ -1,13 +1,14 @@
 /**
  * The energy model: what living, moving and seeing cost, and what eating gives.
- * This is where the trade-offs between traits are defined (see docs/decisions.md, D9).
+ * This is where the trade-offs between traits are defined (see docs/decisions.md, D9 and D44).
  *
  *   burn per tick = metabolism × (basal + moveCost × distance^speedExponent + visionCost × vision^visionExponent)
- *   gain per meal = pelletEnergy × √metabolism
+ *   gain per meal = pelletEnergy × metabolism^digestionExponent
  *
- * Metabolism multiplies every cost (it is "how fast the body runs") but its benefit grows only
- * with its square root (diminishing returns in digestion). This gives metabolism a best value
- * that depends on how much food is around, instead of always evolving to an extreme.
+ * Metabolism multiplies every cost (it is "how fast the body runs") but its benefit grows more slowly
+ * (diminishing returns in digestion). On its own that makes a slow metabolism always the more
+ * efficient; what a fast one buys instead is time: it also sets how fast an organism ages (world.ts),
+ * so it comes of age sooner and dies sooner. Which wins depends on the world (D44).
  */
 
 import type { EnergyParams } from './config.ts'
@@ -22,5 +23,5 @@ export function energyBurned(traits: Traits, distance: number, params: EnergyPar
 
 /** Energy gained by eating one food pellet. */
 export function energyFromPellet(traits: Traits, params: EnergyParams): number {
-  return params.pelletEnergy * Math.sqrt(traits.metabolism)
+  return params.pelletEnergy * traits.metabolism ** params.digestionExponent
 }

@@ -39,9 +39,15 @@ describe('energyBurned', () => {
 })
 
 describe('energyFromPellet', () => {
-  it('grows with the square root of metabolism: 4× metabolism gives only 2× energy', () => {
-    const low = energyFromPellet({ ...base, metabolism: 0.5 }, params)
-    const high = energyFromPellet({ ...base, metabolism: 2 }, params)
+  it('grows with metabolism^digestionExponent: with 0.5, 4× metabolism gives only 2× energy', () => {
+    const sqrt = { ...params, digestionExponent: 0.5 } // pinned: must not depend on the default
+    const low = energyFromPellet({ ...base, metabolism: 0.5 }, sqrt)
+    const high = energyFromPellet({ ...base, metabolism: 2 }, sqrt)
     expect(high).toBeCloseTo(2 * low)
+  })
+
+  it('gives less than it costs: doubling metabolism doubles the burn but not the meal', () => {
+    const fast = { ...base, metabolism: 2 }
+    expect(energyFromPellet(fast, params)).toBeLessThan(2 * energyFromPellet(base, params))
   })
 })

@@ -18,6 +18,12 @@ export interface EnergyParams {
   visionExponent: number
   /** Base energy in one food pellet, before the metabolism bonus. */
   pelletEnergy: number
+  /**
+   * How a meal's energy grows with metabolism: pelletEnergy × metabolism^digestionExponent.
+   * Below 1 on purpose: a faster body digests more, but not in proportion to what it burns.
+   * 0.5 (D9) pinned metabolism to its floor; 0.85 lets it settle mid-range (D44).
+   */
+  digestionExponent: number
 }
 
 /**
@@ -168,6 +174,7 @@ export const DEFAULT_CONFIG: SimConfig = {
     visionCost: 0.001,
     visionExponent: 1,
     pelletEnergy: 30,
+    digestionExponent: 0.85, // D44 (was 0.5, D9)
   },
   predator: {
     speed: 2,

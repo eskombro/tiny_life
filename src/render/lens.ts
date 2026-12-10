@@ -9,7 +9,7 @@
  * changes shade; a scale fitted to the living would always look equally varied and hide evolution.
  * The cost: a population packed into a narrow band shows as nearly one shade (it IS nearly uniform).
  *
- * Darker always means MORE of the trait, even where more is worse for the organism (metabolism):
+ * Darker always means MORE of the trait, even where more is a mixed blessing (metabolism):
  * one rule, and the legend's words say which end is which.
  */
 
@@ -38,7 +38,7 @@ export const LENSES: LensDef[] = [
   { id: 'family', label: 'Family', description: 'Colour by family: related organisms look alike (a neutral gene).' },
   { id: 'speed', label: 'Speed', description: 'Colour by speed: darker is faster.', low: 'slow', high: 'fast', decimals: 1 },
   { id: 'vision', label: 'Vision', description: 'Colour by vision: darker sees further.', low: 'near', high: 'far', decimals: 0 },
-  { id: 'metabolism', label: 'Metabolism', description: 'Colour by metabolism: darker burns energy faster.', low: 'thrifty', high: 'hungry', decimals: 1 },
+  { id: 'metabolism', label: 'Metabolism', description: 'Colour by metabolism: darker lives faster (burns energy and ages faster).', low: 'slow', high: 'fast', decimals: 1 },
   { id: 'reproductionThreshold', label: 'Breeding', description: 'Colour by breeding threshold: darker waits for more energy before dividing.', low: 'early', high: 'late', decimals: 0 },
   { id: 'caution', label: 'Caution', description: 'Colour by caution: darker flees predators from further away.', low: 'bold', high: 'wary', decimals: 2 },
 ]

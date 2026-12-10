@@ -45,7 +45,7 @@ describe('step', () => {
     const { energy, age } = org
     step(world)
     expect(org.energy).toBeLessThan(energy)
-    expect(org.age).toBe(age + 1)
+    expect(org.age).toBeCloseTo(age + org.traits.metabolism) // biological age (D44)
   })
 
   it('keeps every organism inside the world', () => {
