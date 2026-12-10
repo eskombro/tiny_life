@@ -899,7 +899,7 @@ input[type='range']:focus-visible {
 
 /* With the lens picker in the row, the picker takes the free space and the button sits after it. */
 .lens-picker + .fold-button {
-  margin-left: 12px;
+  margin-left: 8px;
 }
 
 /* The folded side panel: the strip unfolds it (its label runs down it); the GitHub mark at its foot. */
@@ -944,14 +944,21 @@ input[type='range']:focus-visible {
   margin-bottom: 0;
 }
 
-/* Tabs above the charts: Population | Traits. The active one is underlined in red. */
+/*
+ * Tabs above the charts: Population | Traits. The active one is underlined in red.
+ * The row wraps rather than squeezes: no button's text ever breaks (a dot above its label, "Show /
+ * charts" on two lines); when the row is too narrow, the "Colour by" group moves to a line of its own.
+ */
 .stats-tabs {
   display: flex;
-  gap: 4px;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 4px;
   margin-bottom: 6px;
 }
 
 .stats-tabs button {
+  white-space: nowrap;
   font-size: 13px;
   font-weight: 600;
   color: var(--muted);
@@ -1003,7 +1010,7 @@ input[type='range']:focus-visible {
 }
 
 .stats-tabs .lens-picker button {
-  padding: 3px 9px;
+  padding: 3px 7px; /* tight enough that six lenses, the tabs and the fold button share a line at ~1050 px */
   font-size: 12px;
   color: var(--fg);
   background: var(--surface);
