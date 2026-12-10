@@ -53,6 +53,76 @@ describe('uniform food growth', () => {
   })
 })
 
+describe('spreading food growth', () => {
+  function spreading(pelletsPerTick: number, spreadChance: number, maxFood = 10_000): SimConfig {
+    return { ...growthOnly(pelletsPerTick, maxFood), foodGrowth: { kind: 'spreading', pelletsPerTick, spreadChance, spreadRadius: 15 } }
+  }
+
+  /** Average distance from each pellet to its nearest other pellet: small = clumped. */
+  function meanGap(food: { x: number; y: number }[]): number {
+    let sum = 0
+    for (const a of food) {
+      let best = Infinity
+      for (const b of food) if (a !== b) best = Math.min(best, Math.hypot(a.x - b.x, a.y - b.y))
+      sum += best
+    }
+    return sum / food.length
+  }
+
+  it('brings in the same amount of food as uniform growth: only the places change', () => {
+    expect(foodAfter(spreading(2, 0.95), 100)).toBe(200)
+    // Long run: the average of a random 0-or-1 per tick settles slowly (±0.002 after 40,000 ticks).
+    expect(foodAfter(spreading(0.25, 0.95), 40_000) / 40_000).toBeCloseTo(0.25, 2)
+  })
+
+  it('never exceeds maxFood', () => {
+    expect(foodAfter(spreading(5, 0.95, 120), 1000)).toBe(120)
+  })
+
+  it('with spreadChance 1, every pellet after the first sprouts within spreadRadius of an earlier one', () => {
+    const world = createWorld(spreading(1, 1), 1)
+    for (let i = 0; i < 200; i++) step(world)
+    const [first, ...rest] = world.food
+    expect(first).toBeDefined()
+    rest.forEach((f, i) => {
+      const earlier = world.food.slice(0, i + 1)
+      expect(Math.min(...earlier.map((e) => Math.hypot(e.x - f.x, e.y - f.y)))).toBeLessThanOrEqual(15)
+    })
+  })
+
+  it('clumps: pellets sit far closer together than the same number grown uniformly', () => {
+    const grown = (config: SimConfig) => {
+      const world = createWorld(config, 2)
+      for (let i = 0; i < 300; i++) step(world)
+      return world.food
+    }
+    const clumped = meanGap(grown(spreading(1, 0.95)))
+    const scattered = meanGap(grown(growthOnly(1)))
+    expect(clumped).toBeLessThan(scattered / 3)
+  })
+
+  it('lays out the starting food in patches too, not scattered', () => {
+    const start = (foodGrowth: SimConfig['foodGrowth']) =>
+      createWorld({ ...DEFAULT_CONFIG, initialPopulation: 0, initialFood: 200, foodGrowth }, 3).food
+    const patchy = start({ kind: 'spreading', pelletsPerTick: 0, spreadChance: 0.95, spreadRadius: 15 })
+    const scattered = start({ kind: 'uniform', pelletsPerTick: 0 })
+    expect(patchy).toHaveLength(200)
+    expect(meanGap(patchy)).toBeLessThan(meanGap(scattered) / 3)
+  })
+
+  it('keeps sprouts inside the world, and in the food grid', () => {
+    const world = createWorld(spreading(3, 0.95), 1)
+    for (let i = 0; i < 500; i++) step(world)
+    for (const f of world.food) {
+      expect(f.x).toBeGreaterThanOrEqual(0)
+      expect(f.x).toBeLessThan(DEFAULT_CONFIG.width)
+      expect(f.y).toBeGreaterThanOrEqual(0)
+      expect(f.y).toBeLessThan(DEFAULT_CONFIG.height)
+      expect(world.foodGrid.nearest(f.x, f.y, 1e-3)).toBe(f)
+    }
+  })
+})
+
 describe('dropping food by hand', () => {
   it('drops 2 to 4 pellets close to the point, apart from each other', () => {
     const world = createWorld(growthOnly(0), 1)

@@ -53,6 +53,16 @@ export const SCENARIOS: Scenario[] = [
     },
   },
   {
+    id: 'patches',
+    name: 'Patches',
+    description:
+      'As much food as Balanced, but it grows in clumps: new pellets sprout next to old ones. Patches grow, get eaten out, and start again elsewhere.',
+    config: {
+      ...DEFAULT_CONFIG,
+      foodGrowth: { kind: 'spreading', pelletsPerTick: 0.5, spreadChance: 0.95, spreadRadius: 15 },
+    },
+  },
+  {
     id: 'famine',
     name: 'Famine',
     description:

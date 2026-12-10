@@ -112,7 +112,7 @@ export function createWorld(config: SimConfig, seed: number): World {
     foodGrid: new SpatialGrid<Food>(config.width, config.height, FOOD_GRID_CELL_SIZE),
   }
   // Order matters for determinism: food first, then organisms, each in a fixed loop.
-  for (let i = 0; i < config.initialFood; i++) addFood(world)
+  plantStartingFood(world)
   for (let i = 0; i < config.initialPopulation; i++) world.organisms.push(spawnInitialOrganism(world))
   applyDueEvents(world) // events at tick 0
   return world
@@ -132,7 +132,7 @@ const MIN_TURNING_STRIDE = 0.1
  *      A parent resting after a split (restTicks > 0) skips sense to eat: it only burns and ages.
  *   2. remove the dead: out of energy, or too old
  *   3. add this tick's newborns at the end of the array (they act from the next tick)
- *   4. grow new food
+ *   4. grow new food (anywhere, or sprouting near existing pellets: see config.foodGrowth)
  *
  * Known bias: organisms earlier in the array act first, so they win ties for the same pellet.
  * Deterministic, but not fair. Shuffling the order each tick (with the seeded RNG) would fix it.
@@ -222,21 +222,51 @@ function applyDueEvents(world: World): void {
   }
 }
 
-/** Add this tick's new pellets, according to the configured growth kind, never beyond maxFood. */
+/** Add this tick's new pellets (on average pelletsPerTick × the timeline's factor), never beyond maxFood. */
 function growFood(world: World): void {
   const { config, rng } = world
-  const growth = config.foodGrowth
+  const count = stochasticRound(config.foodGrowth.pelletsPerTick * world.foodFactor, rng)
+  for (let i = 0; i < count && world.food.length < config.maxFood; i++) newPellet(world)
+}
+
+/**
+ * The food a world starts with, laid out the way it will keep growing: scattered, or already in patches.
+ *
+ * For 'spreading', the share of pellets that would start new patches (1 − spreadChance) is placed
+ * first, anywhere; the rest then sprout from them. Simply growing from nothing would not do: big
+ * patches catch more sprouts, so the first pellet's patch would take nearly all the starting food
+ * (measured: 194 of 200 pellets in one patch).
+ */
+function plantStartingFood(world: World): void {
+  const { initialFood, foodGrowth } = world.config
+  if (foodGrowth.kind === 'spreading') {
+    const seeds = Math.min(initialFood, Math.max(1, Math.round(initialFood * (1 - foodGrowth.spreadChance))))
+    for (let i = 0; i < seeds; i++) addFood(world)
+    for (let i = seeds; i < initialFood; i++) sproutFood(world, 1, foodGrowth.spreadRadius)
+    return
+  }
+  for (let i = 0; i < initialFood; i++) newPellet(world)
+}
+
+/**
+ * Place one new pellet where the growth kind says: anywhere ('uniform'), or mostly next to an
+ * existing pellet ('spreading').
+ */
+function newPellet(world: World): void {
+  const growth = world.config.foodGrowth
   switch (growth.kind) {
-    case 'uniform': {
-      const count = stochasticRound(growth.pelletsPerTick * world.foodFactor, rng)
-      for (let i = 0; i < count && world.food.length < config.maxFood; i++) addFood(world)
+    case 'uniform':
+      addFood(world)
       return
-    }
+    case 'spreading':
+      sproutFood(world, growth.spreadChance, growth.spreadRadius)
+      return
     default: {
       // Exhaustiveness check: if a new kind is added to FoodGrowth but not handled above,
-      // `growth` is not `never` here and TypeScript refuses to compile.
-      const unhandled: never = growth.kind
-      throw new Error(`Unknown food growth kind: ${unhandled}`)
+      // `growth` is not `never` here and TypeScript refuses to compile. (Checked on `growth` itself:
+      // once every kind is handled, `growth.kind` would not compile, as `never` has no properties.)
+      const unhandled: never = growth
+      throw new Error(`Unknown food growth kind: ${(unhandled as { kind: string }).kind}`)
     }
   }
 }
@@ -254,6 +284,28 @@ function stochasticRound(x: number, rng: Rng): number {
 /** The nearest pellet within the organism's vision radius, or null. Uses the grid: only nearby cells are checked. */
 function findNearestFood(world: World, org: Organism): Food | null {
   return world.foodGrid.nearest(org.x, org.y, org.traits.vision)
+}
+
+/**
+ * A pellet near a random existing one (with probability spreadChance), else anywhere.
+ * The parent is picked uniformly among pellets, so a big patch sprouts more often than a small one:
+ * patches feed on their own size, and food ends up in a few rich clumps rather than many crumbs.
+ * With no food left at all, the next pellet necessarily lands anywhere.
+ */
+function sproutFood(world: World, spreadChance: number, spreadRadius: number): void {
+  const { rng, config } = world
+  if (world.food.length === 0 || !rng.chance(spreadChance)) {
+    addFood(world)
+    return
+  }
+  const parent = world.food[rng.int(0, world.food.length)]
+  // sqrt: uniform over the disc's area, not bunched at its centre (as in dropFood).
+  const distance = spreadRadius * Math.sqrt(rng.float())
+  const angle = rng.range(0, 2 * Math.PI)
+  // Just inside the far edges: food positions are always < width and < height.
+  const x = clamp(parent.x + Math.cos(angle) * distance, 0, config.width - 1e-6)
+  const y = clamp(parent.y + Math.sin(angle) * distance, 0, config.height - 1e-6)
+  placeFood(world, x, y)
 }
 
 /** Create a pellet at a random place. */

@@ -22,18 +22,32 @@ export interface EnergyParams {
 
 /**
  * How food grows back. A discriminated union: each `kind` carries only the parameters it needs.
- * Planned later: 'spreading' (pellets sprout near existing ones) and 'regions' (fertile zones).
+ * Every kind has `pelletsPerTick`, so the world's energy income is set the same way whatever the
+ * pattern (and the food slider works for all). Planned later: 'regions' (fertile zones).
  */
-export type FoodGrowth = {
-  /** Pellets appear anywhere, at a constant average rate. */
-  kind: 'uniform'
-  /**
-   * Average new pellets per tick (may be fractional: 0.4 = one pellet every 2.5 ticks on average).
-   * Energy entering the world per tick = pelletsPerTick × pelletEnergy: this sets how many
-   * organisms the world can support.
-   */
-  pelletsPerTick: number
-}
+export type FoodGrowth =
+  | {
+      /** Pellets appear anywhere, at a constant average rate. */
+      kind: 'uniform'
+      /**
+       * Average new pellets per tick (may be fractional: 0.4 = one pellet every 2.5 ticks on average).
+       * Energy entering the world per tick = pelletsPerTick × pelletEnergy: this sets how many
+       * organisms the world can support.
+       */
+      pelletsPerTick: number
+    }
+  | {
+      /**
+       * Pellets mostly sprout next to existing ones, so food gathers in patches that grow, get
+       * eaten out, and start again elsewhere. Same income as 'uniform': only WHERE food appears changes.
+       */
+      kind: 'spreading'
+      pelletsPerTick: number
+      /** Chance (0–1) that a new pellet sprouts near an existing one; otherwise it lands anywhere, seeding a new patch. */
+      spreadChance: number
+      /** How far from its parent pellet a sprout can land (world units). */
+      spreadRadius: number
+    }
 
 export interface SimConfig {
   /** World size in world units. Organisms bounce off the edges. */
