@@ -8,15 +8,16 @@ Live at **[tinylife.esklab.com](https://tinylife.esklab.com)**.
 
 # Main features and functionalities
 
-- A start window over an empty dish: the title, one line about the project, and a Create life button, with an Advanced fold for the seed and the starting population.
+- A start window over an empty dish: one line about the project and a Create life button, with a Settings fold for the scenario, the seed and the starting population.
 - A living 2D ecosystem: organisms seek food, manage energy, reproduce and die; food regenerates.
-- Inherited traits (speed, vision, metabolism, reproduction threshold) that mutate across generations.
-- Select any organism to inspect its traits and state.
-- Two click tools: select an organism, or drop a few pellets of food wherever you click.
-- Colour organisms by family or by a trait (speed, vision, metabolism, breeding) to watch evolution on the dish.
+- Inherited traits (speed, vision, metabolism, reproduction threshold, caution) that mutate across generations, each with a cost: metabolism, for one, sets the pace of life (a fast body breeds sooner and dies younger).
+- Predators: added by hand or by a scenario, they hunt organisms, breed slowly and keep their distance from each other; organisms flee them, as far as their caution gene says.
+- Three click tools: select an organism to inspect it, drop food, or add a predator.
+- Colour organisms by family or by a trait (speed, vision, metabolism, breeding, caution) to watch evolution on the dish.
 - Control the simulation: speed, pause, reset, environmental conditions.
-- Predefined scenarios such as famine or food abundance.
-- Population statistics and charts that make evolution visible.
+- Predefined scenarios such as famine, food abundance, food patches or predators.
+- Charts that make evolution visible: population, food and predators; each trait over time; founder families, showing which founders' lines survive.
+- A run ends when nothing is left alive, with a summary of how it went and a way back to the start window.
 - Deterministic: the same seed and settings always produce the same run.
 - Runs entirely client-side: no backend, no account.
 
@@ -27,7 +28,7 @@ src/
   sim/      Pure, deterministic simulation engine (no DOM, no React)
   render/   Canvas 2D drawing of world snapshots
   worker/   Runs the engine off the main thread: clock, message protocol, Worker host
-  ui/       React components: start window, controls, inspector, charts
+  ui/       React components: start and end windows, controls, inspector, charts
   main.tsx  App entry point
 docs/
   decisions.md   Log of design decisions and their rationale
