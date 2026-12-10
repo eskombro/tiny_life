@@ -1256,3 +1256,27 @@ the takeover happens in the first ~3,000 ticks (as D43 measured).
 slider's 300, copied to the page a few times a second while the charts are open. Colours come from
 hue genes, so two families can look alike (hues h and 360 − h share a colour, D27); the hairlines
 and the readout tell them apart.
+
+## D48 — Wider organism colours: more of the wheel, and lightness for the other half
+
+**Context.** Organism colours (D27) used hues 140–320° only, folded so the gene's wrap stays smooth,
+which gives a gene h and its mirror 360 − h the same colour. In effect about 180° of different genes
+showed, all greens, blues and violets: two founder families (D47) could hardly be told apart.
+
+**Decision** (`render/organismColor.ts`).
+- **Hues 45–320°**: ochres and yellow-greens join in. Reds and oranges stay out: red is for what
+  needs attention, and orange is the predators' chart colour.
+- **Lightness separates the two halves of the gene circle**: 46% − 12% × sin(gene), so darker on
+  0–180°, lighter on 180–360°. A sine is smooth all the way round: at 0° and 180°, where the halves
+  meet, the lightness is the same and the hue alone differs. Every gene now has its own colour.
+- Saturation stays fixed (62%).
+- **Founders' hues are spread, not random** (`world.ts`): each founder's hue gene is the first
+  founder's (random) plus a golden angle (≈ 137.5°) per founder, so founders never bunch up, however
+  many there are. The random draw still happens (the RNG sequence is unchanged) and hue has no effect
+  on survival, so runs are otherwise identical: checked, seeds 1–3 at tick 5,000 give the same
+  organisms, positions and energies as before, in different colours.
+
+**Consequences.** The family lens, the inspector's hue swatch and the Families chart all change
+together (one function). The extra "Families" tab made the chart row too wide with the side panel
+open (786 px in 752): the fold button now drops its words below 820 px of chart width (a CSS
+container query) and keeps its chevron, tooltip and aria-label.

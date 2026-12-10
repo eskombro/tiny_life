@@ -902,6 +902,22 @@ input[type='range']:focus-visible {
   margin-left: 8px;
 }
 
+/*
+ * The chart row holds three tabs, the six lenses and the fold button. Where the charts area is too
+ * narrow for all of it on one line, the fold button drops its words and keeps its chevron (its
+ * aria-label and tooltip still say what it does; a tab also opens folded charts). Narrower still,
+ * the row wraps (.stats-tabs).
+ */
+.stats {
+  container-type: inline-size;
+}
+
+@container (max-width: 820px) {
+  .fold-label {
+    display: none;
+  }
+}
+
 /* The folded side panel: the strip unfolds it (its label runs down it); the GitHub mark at its foot. */
 .panel.folded {
   display: flex;

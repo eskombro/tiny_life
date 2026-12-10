@@ -84,8 +84,10 @@ export function StatsPanel(props: {
             onClick={onToggleFold}
             aria-expanded={!folded}
             title={folded ? 'Show the charts' : 'Hide the charts: a bigger dish'}
+            aria-label={folded ? 'Show charts' : 'Hide charts'}
           >
-            {folded ? 'Show charts' : 'Hide charts'}
+            {/* The words go when the row is short of room (index.css); the label and tooltip stay. */}
+            <span className="fold-label">{folded ? 'Show charts' : 'Hide charts'}</span>
             <FoldIcon direction={folded ? 'up' : 'down'} />
           </button>
         )}

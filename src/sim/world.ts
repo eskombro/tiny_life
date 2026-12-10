@@ -8,7 +8,7 @@
 
 import type { SimConfig, TimelineEvent } from './config.ts'
 import { energyBurned, energyFromPellet } from './energy.ts'
-import { clamp } from './math.ts'
+import { clamp, wrap01 } from './math.ts'
 import { express, mutate, randomGenes, type Genes, type Traits } from './genome.ts'
 import { moveForward, steerAway, steerTowards } from './movement.ts'
 import { addPredator, findNearestPredator, stepPredators, type Predator } from './predators.ts'
@@ -140,7 +140,7 @@ export function createWorld(config: SimConfig, seed: number): World {
   // Predators come last, so worlds without any draw exactly what they drew before predators existed.
   plantStartingFood(world)
   for (let i = 0; i < config.initialPopulation; i++) {
-    const founder = spawnInitialOrganism(world, i)
+    const founder = spawnInitialOrganism(world, i, world.organisms[0]?.genes.hue)
     world.organisms.push(founder)
     world.families.push({ hue: founder.traits.hue })
   }
@@ -399,14 +399,22 @@ function removeFood(world: World, food: Food): void {
   world.foodGrid.remove(food)
 }
 
+/** The golden angle as a share of the circle: (3 − √5) / 2 ≈ 0.382, i.e. ≈ 137.5°. */
+const GOLDEN_FRACTION = (3 - Math.sqrt(5)) / 2
+
 /**
- * A member of the initial population: random genes, random place.
+ * A member of the initial population: random genes (but a hue spread from the others'), random place.
  * Ages are staggered (0 to maxAge/2): if everyone started at 0, the whole founding population
  * would die of old age on the same tick, an artefact of the setup rather than of evolution.
  */
-function spawnInitialOrganism(world: World, family: number): Organism {
+function spawnInitialOrganism(world: World, family: number, firstHue: number | undefined): Organism {
   const { rng, config } = world
   const genes = randomGenes(rng)
+  // Founders' colours are spread round the circle, not left to chance (D48): each one a golden angle
+  // (≈ 137.5°) on from the one before, from the first founder's random hue. Founders then never bunch
+  // up, however many there are. The draw above still happens, so the RNG sequence is unchanged, and
+  // hue has no effect on survival: the run is the same, only the colours differ.
+  if (firstHue !== undefined) genes.hue = wrap01(firstHue + family * GOLDEN_FRACTION)
   return {
     id: world.nextId++,
     x: rng.range(0, config.width),
