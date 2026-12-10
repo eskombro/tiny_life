@@ -62,6 +62,11 @@ export interface ChartData {
   yRange?: readonly [number, number]
   /** Draw the series as bands stacked on one another (left scale only), instead of lines. */
   stacked?: boolean
+  /**
+   * A stacked chart's remainder: what the bands leave out (e.g. the families too small to draw, D50).
+   * Not drawn: only named, with its value, at the foot of the hover readout.
+   */
+  offChart?: { label: string; values: ArrayLike<number> }
 }
 
 /** The y axis: the range it covers, and where its gridlines go. */
@@ -359,6 +364,10 @@ function drawRange(
  * Stacked bands: each series filled from the running total of the ones before it up to that total plus
  * its own values, in series order (the first sits on the baseline). A hairline in the page colour along
  * each band's top keeps neighbours of similar colour apart. NaN counts as 0.
+ *
+ * Each band's shape covers only the stretch where it has a value (and one point either side, so it
+ * tapers to nothing), not the whole chart: a family that died out early is a short shape, not a long
+ * flat one. Drawing cost follows the area actually covered (D50).
  */
 function drawStack(ctx: CanvasRenderingContext2D, data: ChartData, px: Scale, py: Scale): void {
   const n = data.x.length
@@ -366,21 +375,27 @@ function drawStack(ctx: CanvasRenderingContext2D, data: ChartData, px: Scale, py
   const below = new Float64Array(n)
   const top = new Float64Array(n)
   for (const s of data.series) {
-    let any = false
+    let first = -1
+    let last = -1
     for (let i = 0; i < n; i++) {
       const v = Number.isNaN(s.values[i]) ? 0 : s.values[i]
       top[i] = below[i] + v
-      if (v > 0) any = true
+      if (v > 0) {
+        if (first < 0) first = i
+        last = i
+      }
     }
-    if (any) {
+    if (first >= 0) {
+      const from = Math.max(0, first - 1)
+      const to = Math.min(n - 1, last + 1)
       ctx.beginPath()
-      for (let i = 0; i < n; i++) ctx.lineTo(px(data.x[i]), py(top[i]))
-      for (let i = n - 1; i >= 0; i--) ctx.lineTo(px(data.x[i]), py(below[i]))
+      for (let i = from; i <= to; i++) ctx.lineTo(px(data.x[i]), py(top[i]))
+      for (let i = to; i >= from; i--) ctx.lineTo(px(data.x[i]), py(below[i]))
       ctx.closePath()
       ctx.fillStyle = s.color
       ctx.fill()
       ctx.beginPath()
-      for (let i = 0; i < n; i++) ctx.lineTo(px(data.x[i]), py(top[i]))
+      for (let i = from; i <= to; i++) ctx.lineTo(px(data.x[i]), py(top[i]))
       ctx.strokeStyle = CHART_COLORS.surface
       ctx.lineWidth = 1
       ctx.stroke()

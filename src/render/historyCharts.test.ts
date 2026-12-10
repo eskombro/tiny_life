@@ -95,6 +95,40 @@ describe('familiesChart (D47)', () => {
       expect(total).toBeCloseTo(population[i], 9)
     }
     const living = new Set(world.organisms.map((o) => o.family)).size
-    expect(familiesAlive(chart)).toBe(living)
+    expect(familiesAlive(data)).toBe(living)
+  })
+})
+
+describe('familiesChart with many founders (D50)', () => {
+  it('draws only the families that grew largest; the rest are counted, not drawn', () => {
+    const world = createWorld({ ...DEFAULT_CONFIG, initialPopulation: 60 }, 1)
+    const history = new History(HISTORY_CAPACITY, world.families.length)
+    history.record(world)
+    for (let i = 0; i < 2000; i++) {
+      step(world)
+      history.record(world)
+    }
+    const data = history.export(world)
+    const chart = familiesChart(data, 10)
+    expect(chart.series).toHaveLength(10)
+    expect(chart.series.map((s) => s.label)).not.toContain('Other families')
+    // Drawn plus left out is still the whole population, row by row.
+    const population = column(data, 'population')
+    for (let i = 0; i < data.length; i++) {
+      const drawn = chart.series.reduce((sum, s) => sum + s.values[i], 0)
+      expect(drawn + chart.offChart!.values[i]).toBeCloseTo(population[i], 9)
+    }
+    // Drawn bands keep founding order.
+    const numbers = chart.series.map((s) => Number(s.label.replace('Family ', '')))
+    expect(numbers).toEqual([...numbers].sort((a, b) => a - b))
+  })
+
+  it('leaves nothing out when every family fits', () => {
+    const world = createWorld(DEFAULT_CONFIG, 1) // 16 founders, under MAX_FAMILY_BANDS
+    const history = new History(HISTORY_CAPACITY, world.families.length)
+    history.record(world)
+    const chart = familiesChart(history.export(world))
+    expect(chart.series).toHaveLength(DEFAULT_CONFIG.initialPopulation)
+    expect(chart.offChart).toBeUndefined()
   })
 })

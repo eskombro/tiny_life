@@ -168,15 +168,26 @@ function readoutSeries(data: ChartData, i: number): ChartSeries[] {
   return data.stacked ? present(data, i).slice(0, STACK_READOUT_ROWS) : data.series
 }
 
-/** Under a stacked chart's readout: how many more there are, and the total. */
+/**
+ * Under a stacked chart's readout: how many more bands there are, what the chart leaves out (if
+ * anything), and the total. Not "how many alive": the left-out part can hold many families.
+ */
 function StackRest({ data, hover }: { data: ChartData; hover: number }) {
   const shown = present(data, hover)
-  const total = shown.reduce((sum, s) => sum + s.values[hover], 0)
+  const off = data.offChart ? data.offChart.values[hover] : 0
+  const total = shown.reduce((sum, s) => sum + s.values[hover], 0) + off
   const more = shown.length - STACK_READOUT_ROWS
   return (
-    <div className="chart-readout-row muted">
-      {more > 0 ? `and ${more} more · ` : ''}
-      {shown.length} alive · {Math.round(total)} organisms
-    </div>
+    <>
+      {data.offChart && off >= 0.5 && (
+        <div className="chart-readout-row muted">
+          {Math.round(off)} {data.offChart.label}
+        </div>
+      )}
+      <div className="chart-readout-row muted">
+        {more > 0 ? `and ${more} more · ` : ''}
+        {Math.round(total)} organisms in all
+      </div>
+    </>
   )
 }

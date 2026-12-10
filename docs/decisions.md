@@ -1280,3 +1280,95 @@ showed, all greens, blues and violets: two founder families (D47) could hardly b
 together (one function). The extra "Families" tab made the chart row too wide with the side panel
 open (786 px in 752): the fold button now drops its words below 820 px of chart width (a CSS
 container query) and keeps its chevron, tooltip and aria-label.
+
+## D49 — Nested families: a lineage that drifts far enough becomes a family of its own (removed)
+
+**Status: built, then removed.** Its chart was too slow to draw: a Muller plot with one or two filled
+bands per family, redrawn four times a second on the page's main thread, slows down as families
+accumulate and made the dish stutter. Measured in the page (a 740 × 140 chart at 2× pixel density,
+243 families after 60k ticks with familyDistance 0.025): about 1 s per redraw, against 42 ms for the
+founder-family chart. The code was taken out; this entry records the design and the measurements for
+a later attempt, which would need fewer bands (fold families that never grew past a member or two
+into their parent; one band per family instead of two halves) and fewer redraws.
+
+
+**Context.** Founder families (D47) only ever shrink: after a few thousand ticks one or two founders
+own the dish, and the chart has nothing left to say while evolution carries on inside them. Of the
+ways to say when a new family is born (distance drifted, closeness to a representative, inability to
+interbreed, common ancestry), we keep two in mind: drift distance, built here, and reproductive
+isolation, for when organisms have two parents. They can coexist: families are bookkeeping (a label
+following ancestry), species would be a mechanism (who can mate), and the mother's family would pass
+to the child.
+
+**Decision.**
+- **Distance:** `geneDistance` = the mean absolute gap over the genes that matter (hue, neutral, is
+  left out), in gene units. A newborn further than `config.familyDistance` (0.04) from its family's
+  founding genome founds a new family inside its parent's, with its own genes as the new reference.
+  Each founder starts one (`world.branches`; an organism's `branch`). No random numbers are drawn, so
+  runs are unchanged (tested: the same seed gives the same organisms whatever the distance).
+- **Threshold, measured** (Balanced, 6 seeds, 30k ticks):
+
+  | familyDistance | New families | Ever ≥ 5 members | Alive at 30k | Deepest nesting |
+  | -------------- | ------------ | ---------------- | ------------ | --------------- |
+  | 0.03           | 85           | 14               | 8            | 4               |
+  | **0.04**       | **45**       | **9**            | **8**        | **2**           |
+  | 0.05           | 24           | 7                | 6            | 2               |
+  | 0.08           | 11           | 2                | 3            | 1               |
+  | 0.12+          | 0            | 0                | 2            | 0               |
+
+  Genes drift slowly (about 50 generations in 30k ticks), so the useful range is low. Most new
+  families stay tiny: siblings of a parent near the threshold each cross it on their own.
+- **Colours** continue the founders' golden-angle sequence (D48): every new family is far from the
+  few before it, and a founder's family keeps its founder's colour in both charts. Not the founding
+  genome's own hue, which is close to its parent's: nested bands would vanish into their parent's.
+- **The history widens** as families appear: one more column per nested family (its own members
+  only), the old rows copied into wider ones with the new column at 0.
+- **The Families tab shows one of two charts**, picked with a Founders | Nested switch above it
+  (remembered; only the chart on show is built): founder families, or nested families as a
+  **Muller plot**: depth-first, each family's members split into two halves around the families
+  nested in it, so a new family grows out of the middle of its parent. Names say where a family sits
+  ("Family 2.12": the twelfth to branch off Family 2). The halves share a label, and the readout adds
+  them back together.
+
+**Seen.** Balanced at 16×: by tick 29,500, 2 founder families left; 3 nested families alive out of 46,
+teal ones grown out of a green founder's.
+
+**Consequences.** History memory grows with the number of families (4 KB each, a few hundred KB for a
+typical run; a very long run keeps adding). With dozens of families, colours far apart in founding
+order can still look alike. Left for later: merging or dropping families that never grew past a
+member or two.
+
+## D50 — The founder-family chart draws at most 24 bands, each only where it exists
+
+**Context.** With many founders (the start window allows 300), the Families chart made the dish
+stutter: one filled band per family, four times a second, on the page's main thread. Measured in the
+page (a 740 × 140 chart at 2× pixel density, the browser made to finish drawing): 140–280 ms per
+redraw with 300 founders, 49 ms with 16.
+
+**Decision** (`familiesChart`, `drawStack`).
+- **At most 24 families are drawn**: those that ever grew largest (by their peak), kept in founding
+  order. The others are **left off the chart, not drawn as a band**: their members are only counted
+  (`ChartData.offChart`). The note says so ("The 24 largest; 21 organisms in smaller families not
+  drawn") and the readout adds a line for them before the total. (A first version stacked them as one
+  grey "Other families" band; dropped: early in a 300-founder run it was most of the chart.) With 24
+  founders or fewer, nothing changes. The title still counts every family alive (read from the
+  history, not from the bands); the readout's last line gives the total, no longer a count of families
+  alive.
+- **Each band's shape covers only where it has members** (plus a point either side, so it tapers): a
+  family that died early is a short shape, not a flat line across the whole chart.
+
+**Measured** (same benchmark, 300 founders, Balanced):
+
+| At tick | Before (300 bands) | After (24 bands + the grey one, measured before it was dropped) |
+| ------- | ------------------ | ------------------------------------------------------------ |
+| 1,000   | 138 ms             | 1.4 ms           |
+| 5,000   | 272 ms             | 3.2 ms           |
+| 30,000  | 283 ms             | 2.3 ms           |
+
+In the app: 1 frame over 25 ms in 716, early in a 300-founder run.
+
+**Consequences.** With more than 24 founders, the top of the stack is no longer the whole population:
+the Population tab has that. Early in a run with hundreds of founders, every family has one or two
+members, so which 24 are drawn is close to arbitrary, and 300 founders overfill the dish (the
+population falls from 300 to ~50 within 1,000 ticks). Once a few families win, they have the largest
+peaks and are drawn.

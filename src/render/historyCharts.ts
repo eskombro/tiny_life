@@ -130,27 +130,56 @@ export function traitCharts(history: HistoryData): TraitChart[] {
 }
 
 /**
- * Founder families (D47): how many living organisms descend from each founder, stacked, so the top
- * edge is the whole population. In founding order (stable: bands don't swap places as families grow);
- * each in its founder's colour, as the family lens draws its descendants on the dish (they drift from it).
+ * At most this many founder families are drawn (D50). Drawing cost grows with the bands (300 founders:
+ * up to ~280 ms a redraw), and past a few dozen their colours can't be told apart anyway.
  */
-export function familiesChart(history: HistoryData): ChartData {
+export const MAX_FAMILY_BANDS = 24
+
+/**
+ * Founder families (D47): how many living organisms descend from each founder, stacked, each in its
+ * founder's colour, as the family lens draws its descendants on the dish (they drift from it).
+ *
+ * Only the `maxBands` families that ever grew largest (by their peak) are drawn, in founding order
+ * (bands don't swap places as families grow). The others are left off the chart, not drawn as a band:
+ * their members are only counted, in `offChart` (the readout names them). So with more than `maxBands`
+ * founders, the top of the stack is less than the whole population (D50).
+ */
+export function familiesChart(history: HistoryData, maxBands = MAX_FAMILY_BANDS): ChartData {
   const x = rowTicks(history)
   const end = x.length > 0 ? x[x.length - 1] : 0
+  const counts = history.familyHues.map((_, f) => {
+    const values = new Float64Array(history.length)
+    for (let i = 0; i < history.length; i++) values[i] = history.rows[i * history.stride + STAT.stride + f]
+    return values
+  })
+  const peak = counts.map((values) => values.reduce((m, v) => Math.max(m, v), 0))
+  // The largest by peak; ties go to the earlier founder. Then back into founding order.
+  const drawn = new Set(
+    counts
+      .map((_, f) => f)
+      .sort((a, b) => peak[b] - peak[a] || a - b)
+      .slice(0, maxBands),
+  )
+  const series: ChartData['series'] = []
+  const others = new Float64Array(history.length)
+  counts.forEach((values, f) => {
+    if (drawn.has(f)) series.push({ label: `Family ${f + 1}`, color: organismColor(history.familyHues[f]), values })
+    else for (let i = 0; i < history.length; i++) others[i] += values[i]
+  })
   return {
     x,
     stacked: true,
-    series: history.familyHues.map((hue, f) => {
-      const values = new Float64Array(history.length)
-      for (let i = 0; i < history.length; i++) values[i] = history.rows[i * history.stride + STAT.stride + f]
-      return { label: `Family ${f + 1}`, color: organismColor(hue), values }
-    }),
+    series,
+    ...(drawn.size < counts.length ? { offChart: { label: 'in smaller families, not drawn', values: others } } : {}),
     bands: eventBands(history, end),
   }
 }
 
-/** The families still alive in the latest row of a families chart (a merged row's count may be a fraction). */
-export function familiesAlive(data: ChartData): number {
-  const last = data.x.length - 1
-  return last < 0 ? 0 : data.series.filter((s) => s.values[last] >= 0.5).length
+/** Founder families still alive in the history's latest row (a merged row's count may be a fraction). */
+export function familiesAlive(history: HistoryData): number {
+  const last = history.length - 1
+  if (last < 0) return 0
+  let alive = 0
+  for (let f = 0; f < history.familyHues.length; f++) if (history.rows[last * history.stride + STAT.stride + f] >= 0.5) alive++
+  return alive
 }

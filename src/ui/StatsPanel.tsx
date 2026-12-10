@@ -99,8 +99,12 @@ export function StatsPanel(props: {
       {!folded && population && <TimeChart title={population.series.length > 2 ? "Organisms, predators and food" : "Organisms and food"} data={population} />}
       {!folded && families && (
         <TimeChart
-          title={`Founder families · ${familiesAlive(families)} of ${families.series.length} left`}
-          note="Living descendants of each founder, stacked; each in its founder’s colour"
+          title={`Founder families · ${history ? familiesAlive(history) : 0} of ${history?.familyHues.length ?? 0} left`}
+          note={
+            families.offChart
+              ? `The ${families.series.length} largest; ${Math.round(families.offChart.values[families.x.length - 1] ?? 0)} organisms in smaller families not drawn`
+              : 'Living descendants of each founder, stacked; each in its founder’s colour'
+          }
           data={families}
         />
       )}
