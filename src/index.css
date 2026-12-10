@@ -1497,8 +1497,70 @@ input[type='range']:focus-visible {
 }
 
 /* Focused on open, but no ring until the visitor uses Tab (StartDialog): keyboard users still see it. */
-.start-dialog:not(.tabbed) .start-button:focus-visible {
+.start-dialog:not(.tabbed, .end-dialog) .start-button:focus-visible {
   outline: none;
+}
+
+/*
+ * The end window (D46): the start window's card and button, with a headline on the same thick rule, a
+ * sentence on how it ended, and a few figures from the run laid out like the inspector's facts.
+ */
+.end-dialog {
+  padding-top: 28px;
+}
+
+/* Centred on the dish, not the page: the side panel is open when life ends (desktop layout only). */
+.app:not(.app-narrow, .panel-folded) ~ .end-layer {
+  right: 270px;
+}
+
+.end-title {
+  margin: 0;
+  padding-top: 16px;
+  border-top: 4px solid var(--line);
+  font-size: 34px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1;
+}
+
+.end-text {
+  margin: 12px 0 20px;
+  font-size: 16px;
+  line-height: 1.45;
+  color: var(--muted);
+}
+
+.end-stats {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 6px 16px;
+  margin: 0 0 16px;
+  padding: 14px 0;
+  border-block: 1px solid var(--line-soft);
+  font-size: 14px;
+  text-align: left;
+}
+
+.end-stats dt {
+  color: var(--muted);
+}
+
+.end-stats dd {
+  margin: 0;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.end-note {
+  font-weight: 400;
+  color: var(--muted);
+}
+
+.end-world {
+  margin: 0 0 20px;
+  font-size: 12px;
+  color: var(--muted);
 }
 
 /*

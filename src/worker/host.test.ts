@@ -67,24 +67,52 @@ describe('SimulationHost', () => {
     expect(snapshotOf(host).snapshot).toEqual(takeSnapshot(world))
   })
 
-  it('restarts an extinct world with the next seed', () => {
-    // No food and a very short life: everyone is dead within a few ticks.
-    const doomed: SimConfig = {
-      ...DEFAULT_CONFIG,
-      initialFood: 0,
-      foodGrowth: { kind: 'uniform', pelletsPerTick: 0 },
-      maxAge: 2,
-    }
+  /** No food and a very short life: every organism is dead within a few ticks. */
+  const doomed: SimConfig = {
+    ...DEFAULT_CONFIG,
+    initialFood: 0,
+    foodGrowth: { kind: 'uniform', pelletsPerTick: 0 },
+    maxAge: 2,
+  }
+  const stepUntilEnded = (host: SimulationHost, max = 100) => {
+    for (let i = 0; i < max && !snapshotOf(host).run.ended; i++) host.handle({ type: 'stepOnce' })
+  }
+
+  it('stops a world once nothing is left alive, and reports its summary (D46)', () => {
     const host = new SimulationHost()
     host.handle({ type: 'init', config: doomed, seed: 10 })
+    stepUntilEnded(host)
 
-    let t = 0
-    host.advance(t)
-    for (let i = 0; i < 100 && snapshotOf(host).snapshot.seed === 10; i++) host.advance((t += 1000 / 60))
+    const { snapshot, run } = snapshotOf(host)
+    expect(run.ended).not.toBeNull()
+    expect(run.ended!.ticks).toBe(snapshot.tick)
+    expect(run.ended!.peakOrganisms).toBeGreaterThanOrEqual(doomed.initialPopulation) // some split before dying
+    expect(snapshot.seed).toBe(10) // no restart: the world stays as it ended
+    expect(snapshot.organismCount).toBe(0)
 
-    const reply = snapshotOf(host)
-    expect(reply.snapshot.seed).toBe(11)
-    expect(reply.snapshot.organismCount).toBe(doomed.initialPopulation) // a fresh population
+    host.handle({ type: 'stepOnce' })
+    expect(runFor(host, 1)).toBe(0)
+    expect(snapshotOf(host).snapshot.tick).toBe(snapshot.tick) // and it no longer ticks
+  })
+
+  it('keeps running while predators outlive the organisms: they starve on screen', () => {
+    const host = new SimulationHost()
+    host.handle({ type: 'init', config: { ...doomed, initialPredators: 1 }, seed: 10 })
+    for (let i = 0; i < 20; i++) host.handle({ type: 'stepOnce' })
+    const { snapshot, run } = snapshotOf(host)
+    expect(snapshot.organismCount).toBe(0)
+    expect(snapshot.predatorCount).toBe(1)
+    expect(run.ended).toBeNull()
+  })
+
+  it('a new world clears the end', () => {
+    const host = new SimulationHost()
+    host.handle({ type: 'init', config: doomed, seed: 10 })
+    stepUntilEnded(host)
+    host.handle({ type: 'init', config: DEFAULT_CONFIG, seed: 11 })
+    expect(snapshotOf(host).run.ended).toBeNull()
+    host.handle({ type: 'stepOnce' })
+    expect(snapshotOf(host).snapshot.tick).toBe(1)
   })
 })
 
@@ -167,25 +195,6 @@ describe('SimulationHost setConfig', () => {
     host.handle({ type: 'init', config: DEFAULT_CONFIG, seed: 1 })
     const bigger = { ...DEFAULT_CONFIG, width: DEFAULT_CONFIG.width * 2 }
     expect(() => host.handle({ type: 'setConfig', config: bigger })).toThrow(/size/)
-  })
-
-  it('uses the new config when an extinct world restarts', () => {
-    const host = new SimulationHost()
-    host.handle({ type: 'init', config: DEFAULT_CONFIG, seed: 1 })
-    // Doom the running world, and ask for a different population "on reset".
-    const doomed: SimConfig = {
-      ...DEFAULT_CONFIG,
-      foodGrowth: { kind: 'uniform', pelletsPerTick: 0 },
-      maxAge: 2,
-      initialPopulation: 7,
-    }
-    host.handle({ type: 'setConfig', config: doomed })
-
-    for (let i = 0; i < 100 && snapshotOf(host).snapshot.seed === 1; i++) host.handle({ type: 'stepOnce' })
-
-    const { snapshot } = snapshotOf(host)
-    expect(snapshot.seed).toBe(2)
-    expect(snapshot.organismCount).toBe(7)
   })
 })
 
@@ -271,27 +280,16 @@ describe('SimulationHost selection', () => {
     host.handle({ type: 'init', config: DEFAULT_CONFIG, seed: 2 })
     expect(selectionOf(host)).toBeNull()
   })
-
-  it('clears the selection when an extinct world restarts', () => {
-    const { host, id } = hostAndOldest()
-    host.handle({ type: 'select', id })
-    const doomed: SimConfig = { ...DEFAULT_CONFIG, foodGrowth: { kind: 'uniform', pelletsPerTick: 0 }, maxAge: 2 }
-    host.handle({ type: 'setConfig', config: doomed })
-    for (let i = 0; i < 100 && snapshotOf(host).snapshot.seed === 1; i++) host.handle({ type: 'stepOnce' })
-
-    expect(snapshotOf(host).snapshot.seed).toBe(2)
-    expect(selectionOf(host)).toBeNull()
-  })
 })
 
 describe('SimulationHost run state', () => {
   it('reports its speed and pause state with each snapshot', () => {
     const host = new SimulationHost()
     host.handle({ type: 'init', config: DEFAULT_CONFIG, seed: 1 })
-    expect(snapshotOf(host).run).toEqual({ ticksPerSecond: TICKS_PER_SECOND, paused: false })
+    expect(snapshotOf(host).run).toEqual({ ticksPerSecond: TICKS_PER_SECOND, paused: false, ended: null })
     host.handle({ type: 'setSpeed', ticksPerSecond: 240 })
     host.handle({ type: 'setPaused', paused: true })
-    expect(snapshotOf(host).run).toEqual({ ticksPerSecond: 240, paused: true })
+    expect(snapshotOf(host).run).toEqual({ ticksPerSecond: 240, paused: true, ended: null })
   })
 })
 

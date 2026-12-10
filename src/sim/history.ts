@@ -31,7 +31,7 @@ export const HISTORY_CAPACITY = 512
 
 /** What the page receives: plain data, rows laid out as in STAT. */
 export interface HistoryData {
-  /** Which world this is the history of (a restart after extinction starts a new history). */
+  /** Which world this is the history of (each new world starts a new history). */
   seed: number
   /** Ticks covered by each row. */
   bucketTicks: number

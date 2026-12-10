@@ -11,6 +11,7 @@ import { History } from '../sim/history.ts'
 import { describeOrganism, findOrganism } from '../sim/inspect.ts'
 import { addPredator } from '../sim/predators.ts'
 import { takeSnapshot } from '../sim/snapshot.ts'
+import { isLifeOver, SummaryRecorder, type RunSummary } from '../sim/summary.ts'
 import { createWorld, dropFood, setConfig, step, type World } from '../sim/world.ts'
 import { FixedStepClock } from './clock.ts'
 import { TICKS_PER_SECOND, type FromWorker, type Selection, type ToWorker } from './protocol.ts'
@@ -26,6 +27,9 @@ export class SimulationHost {
   private paused = false
   private selection: Selection | null = null
   private history = new History()
+  private summary = new SummaryRecorder()
+  /** Set once nothing is left alive: the world then stays as it ended, and no longer ticks (D46). */
+  private ended: RunSummary | null = null
   private readonly clock = new FixedStepClock(TICKS_PER_SECOND, MAX_TICKS_PER_ADVANCE)
 
   /** React to one message from the page. Returns the reply to post back, if any. */
@@ -41,7 +45,7 @@ export class SimulationHost {
           type: 'snapshot',
           snapshot: takeSnapshot(this.world),
           selection: this.updateSelection(),
-          run: { ticksPerSecond: this.clock.ticksPerSecond, paused: this.paused },
+          run: { ticksPerSecond: this.clock.ticksPerSecond, paused: this.paused, ended: this.ended },
         }
       case 'requestHistory':
         if (!this.world) return null
@@ -56,7 +60,6 @@ export class SimulationHost {
         this.run(1)
         return null
       case 'setConfig':
-        // The automatic restart after extinction reuses world.config, so it gets the new one too.
         if (this.world) setConfig(this.world, msg.config)
         return null
       case 'select':
@@ -94,24 +97,34 @@ export class SimulationHost {
     this.clock.maxTicksPerFrame = Math.max(MAX_TICKS_PER_ADVANCE, Math.ceil(ticksPerSecond / 6))
   }
 
+  /**
+   * Step the world `ticks` times, or fewer if life ends on the way: then it stops on the very tick the
+   * last living thing died, so the summary and the charts end there too. Returns the ticks run.
+   * A world with organisms gone but predators left keeps running: the predators starve on screen.
+   */
   private run(ticks: number): number {
-    if (!this.world) return 0
+    if (!this.world || this.ended) return 0
     for (let i = 0; i < ticks; i++) {
       step(this.world)
       this.history.record(this.world)
+      this.summary.record(this.world)
+      if (isLifeOver(this.world)) {
+        this.ended = this.summary.get()
+        return i + 1
+      }
     }
-
-    // If the population dies out, start a fresh world with the next seed.
-    if (this.world.organisms.length === 0) this.newWorld(createWorld(this.world.config, this.world.seed + 1))
     return ticks
   }
 
-  /** Every new world goes through here, so the selection and history can never outlive their world. */
+  /** Every new world goes through here, so the selection, history and summary never outlive their world. */
   private newWorld(world: World): void {
     this.world = world
     this.selection = null
     this.history = new History()
     this.history.record(world) // tick 0
+    this.summary = new SummaryRecorder()
+    this.summary.record(world)
+    this.ended = null
   }
 
   /** Refresh the followed organism's details. Once it has died, keep its last details. */

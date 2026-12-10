@@ -22,13 +22,14 @@ import type { SimConfig } from '../sim/config.ts'
 import type { HistoryData } from '../sim/history.ts'
 import type { OrganismDetails } from '../sim/inspect.ts'
 import type { Snapshot } from '../sim/snapshot.ts'
+import type { RunSummary } from '../sim/summary.ts'
 
 /** Normal speed, in simulation ticks per real second. Speed controls are multiples of it. */
 export const TICKS_PER_SECOND = 60
 
 /** Page → worker. */
 export type ToWorker =
-  /** Create a new world (at startup, and for "reset"). Keeps the pause state and speed. */
+  /** Create a new world (at startup, and for "reset"). Keeps the pause state and speed. Ends nothing by itself: the old world is just replaced. */
   | { type: 'init'; config: SimConfig; seed: number }
   | { type: 'requestSnapshot' }
   /**
@@ -43,7 +44,7 @@ export type ToWorker =
   | { type: 'stepOnce' }
   /**
    * Replace the running world's config (sliders). The size must stay the same; fields only read at
-   * creation (initialPopulation, …) take effect at the next init or restart. See sim's setConfig.
+   * creation (initialPopulation, …) take effect at the next init. See sim's setConfig.
    */
   | { type: 'setConfig'; config: SimConfig }
   /** Follow one organism (its details come with every snapshot), or stop following (null). */
@@ -72,9 +73,15 @@ export interface Selection {
 export interface RunState {
   ticksPerSecond: number
   paused: boolean
+  /**
+   * Null while anything is alive. Once no organism and no predator is left, the world stops ticking
+   * and stays as it ended, and this holds the run's summary for the end window (D46). A new world
+   * (init) clears it.
+   */
+  ended: RunSummary | null
 }
 
-/** Worker → page. The seed is in each reply (it changes when an extinct world restarts). */
+/** Worker → page. The seed is in each snapshot (it changes with each new world). */
 export type FromWorker =
   | { type: 'snapshot'; snapshot: Snapshot; selection: Selection | null; run: RunState }
   | { type: 'history'; history: HistoryData }

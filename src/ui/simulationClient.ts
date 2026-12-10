@@ -19,8 +19,8 @@ export class SimulationClient {
   latest: Snapshot | null = null
   /** The followed organism, as of the latest snapshot (see Selection in protocol.ts). */
   selection: Selection | null = null
-  /** Speed and pause state, as of the latest snapshot. */
-  run: RunState = { ticksPerSecond: TICKS_PER_SECOND, paused: false }
+  /** Speed, pause state, and whether life has ended, as of the latest snapshot. */
+  run: RunState = { ticksPerSecond: TICKS_PER_SECOND, paused: false, ended: null }
   /** The latest stats history received (only arrives if someone calls requestHistory). */
   history: HistoryData | null = null
 
@@ -74,6 +74,7 @@ export class SimulationClient {
     this.waitingForHistory = false
     this.selection = null
     this.history = null
+    this.run = { ...this.run, ended: null } // the ended world is gone with its worker
   }
 
   /** Follow an organism (null: stop following). */

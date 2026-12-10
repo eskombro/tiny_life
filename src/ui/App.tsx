@@ -2,7 +2,9 @@ import { useCallback, useEffect, useState } from 'react'
 import { isLens, type Lens } from '../render/lens.ts'
 import type { SimConfig } from '../sim/config.ts'
 import { SCENARIOS, findScenario } from '../sim/scenarios.ts'
+import type { RunSummary } from '../sim/summary.ts'
 import { Controls } from './Controls.tsx'
+import { EndDialog } from './EndDialog.tsx'
 import { EnvironmentPanel } from './EnvironmentPanel.tsx'
 import { CloseIcon, MenuIcon } from './icons.tsx'
 import { Inspector } from './Inspector.tsx'
@@ -77,8 +79,38 @@ export function App() {
     return () => client.stop()
   }, [client])
   // A random seed, like Reset and the scenarios: every visit grows a different world. The start
-  // window shows it (Advanced) and the seed stays shown above the dish, so a run can be reproduced (D3).
-  const [firstSeed] = useState(randomSeed)
+  // window shows it (Settings) and the seed stays shown above the dish, so a run can be reproduced (D3).
+  // A new one each time the start window comes back.
+  const [firstSeed, setFirstSeed] = useState(randomSeed)
+
+  // Once nothing is left alive, the worker stops the world and reports a summary (D46). Polled like the
+  // inspector: React only needs to notice once, not per frame. Kept with the seed of the world it ends.
+  const [ended, setEnded] = useState<{ summary: RunSummary; seed: number } | null>(null)
+  useEffect(() => {
+    if (!started) return
+    const timer = setInterval(() => {
+      const summary = client.run.ended
+      if (summary) setEnded((previous) => previous ?? { summary, seed: client.latest?.seed ?? 0 })
+    }, 250)
+    return () => clearInterval(timer)
+  }, [client, started])
+  /**
+   * From the end window back to the start window: the dead world goes, an empty dish shows behind, and
+   * the settings go back to the scenario's own (a fresh start; the scenario itself is kept).
+   */
+  const backToStart = () => {
+    setEnded(null)
+    setStarted(false)
+    setFirstSeed(randomSeed())
+    setConfig(scenario.config)
+    client.stop()
+    client.preview(scenario.config)
+  }
+  const endDialog = started && ended && (
+    <EndDialog summary={ended.summary} scenarioName={scenario.name} seed={ended.seed} onBack={backToStart} />
+  )
+  // Behind either window the page can be seen but not used.
+  const blocked = !started || ended !== null
   const start = ({ seed, population }: StartOptions) => {
     setStarted(true)
     // Every simulation starts the same way: the side panel open, the charts folded (D43). The visitor
@@ -137,7 +169,7 @@ export function App() {
   if (narrow) {
     return (
       <>
-        <main className="app app-narrow" inert={!started}>
+        <main className="app app-narrow" inert={blocked}>
           <SimulationCanvas client={client} rotate={portrait} tool={tool} lens={lens} />
           {!menuOpen && <ToolPicker tool={tool} onChange={setTool} />}
           {!menuOpen && <LensLegend client={client} lens={lens} />}
@@ -165,13 +197,14 @@ export function App() {
           )}
         </main>
         {startDialog}
+      {endDialog}
       </>
     )
   }
 
   return (
     <>
-      <main className={showPanelFolded ? 'app panel-folded' : 'app'} inert={!started}>
+      <main className={showPanelFolded ? 'app panel-folded' : 'app'} inert={blocked}>
         <SimulationCanvas client={client} tool={tool} lens={lens} />
         <ToolPicker tool={tool} onChange={setTool} />
         <LensLegend client={client} lens={lens} />
@@ -205,6 +238,7 @@ export function App() {
         )}
       </main>
       {startDialog}
+      {endDialog}
     </>
   )
 }

@@ -1201,3 +1201,29 @@ off.
 
 **Consequences.** Every run with two or more predators changes. A predator's search is now two
 scans (rivals, then prey); still plain scans, fine for tens of predators.
+
+## D46 — Life ends when nothing is left; an end window instead of a restart
+
+**Context.** When the organisms died out, the worker silently started a new world with the next seed.
+With predators, that cut the story short: predators outlive their prey by hundreds of ticks, and
+watching them starve is the end of the boom and bust. And a silent restart hid the fact that life had
+ended at all.
+
+**Decision.**
+- **Life is over when no organism and no predator is left** (`sim/summary.ts`, `isLifeOver`). Prey
+  gone with predators left: the world keeps running, and the predators starve on screen.
+- **The worker stops the world on that very tick** and keeps it as it ended: no more ticks, no
+  restart. The run state sent with each snapshot carries the run's summary (`RunState.ended`); a new
+  world (init: Reset, a scenario) clears it.
+- **An end window** (`EndDialog`), styled like the start window and centred on the dish, with one
+  sentence on how it ended ("The predators outlived their last prey by 796 ticks, then starved.") and
+  a few figures: how long it lasted (also as time at 1×), the organisms' peak and when, the highest
+  generation, the predators' peak. **Back to start** returns to the start window with a new seed and
+  the scenario's own settings (slider changes don't carry over into the next run; the scenario does).
+- **The summary is kept exactly, not read off the history**: the history merges rows as a run grows
+  (D19), which averages a peak away. A few numbers updated every tick (`SummaryRecorder`) cost nothing.
+
+**Consequences.** The page notices the end by polling the client (every 250 ms, like the inspector),
+so the window can appear up to a quarter of a second after the world stops. Behind the window the
+page is inert, as behind the start window. Left for later: a way to look at the charts of an ended run
+before going back.
