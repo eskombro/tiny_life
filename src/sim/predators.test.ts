@@ -210,3 +210,33 @@ describe('prey fleeing predators', () => {
     expect(oneTick(512, 506, 50, 0).heading).toBe(0)
   })
 })
+
+describe('predators get in each other’s way (D45)', () => {
+  it('turns away from a rival within crowdRadius instead of chasing prey', () => {
+    const world = dish([[540, 350]]) // prey 40 ahead
+    const hunter = addPredator(world, 500, 350)
+    const rival = addPredator(world, 500 + P.crowdRadius - 10, 350) // further ahead, but too close
+    rival.restTicks = 1000 // digesting: it stays put, so only the hunter acts
+    hunter.heading = 0
+    for (let t = 0; t < 60; t++) stepPredators(world)
+    expect(world.organisms).toHaveLength(1) // the prey was never caught...
+    expect(hunter.x).toBeLessThan(500) // ...the hunter turned back, away from its rival
+  })
+
+  it('hunts as before once the rival is beyond crowdRadius', () => {
+    const world = dish([[540, 350]])
+    const hunter = addPredator(world, 500, 350)
+    addPredator(world, 500 - P.crowdRadius - 50, 350) // behind, out of range (and drifting away)
+    hunter.heading = 0
+    stepUntilPrey(world, 0)
+    expect(hunter.restTicks).toBe(P.digestTicks)
+  })
+
+  it('with crowdRadius 0, predators ignore each other', () => {
+    const world = dish([[540, 350]], { predator: { ...P, crowdRadius: 0 } })
+    const hunter = addPredator(world, 500, 350)
+    addPredator(world, 520, 350)
+    hunter.heading = 0
+    stepUntilPrey(world, 0)
+  })
+})

@@ -86,6 +86,12 @@ export interface PredatorParams {
   breedThreshold: number
   /** Energy lost in each split, before the rest is shared equally with the child. */
   breedCost: number
+  /**
+   * Interference (D45): a predator with a rival closer than this (world units) turns away from it instead
+   * of hunting. Crowded predators spread out and lose time, so each catches less the more of them
+   * there are. 0 = predators ignore each other.
+   */
+  crowdRadius: number
 }
 
 export interface SimConfig {
@@ -188,6 +194,7 @@ export const DEFAULT_CONFIG: SimConfig = {
     maturity: 1500,
     breedThreshold: 300,
     breedCost: 40,
+    crowdRadius: 120, // D45
   },
   timeline: [],
 }

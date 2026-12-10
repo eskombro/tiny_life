@@ -1169,3 +1169,35 @@ thriftiest body always made the most of scarce food, and the gene did nothing wo
   unit is now "pace of life ×"; the lens reads slow → fast.
 - Time to maturity and lifespan now differ between organisms while `config.maturity` and
   `config.maxAge` stay world settings: they are in biological age.
+
+## D45 — Predators get in each other's way
+
+**Context.** In Abundance, added predators fed so well that they bred until they had eaten every
+organism, then starved: the "paradox of enrichment" (Rosenzweig, 1971). More food for the prey made
+the system less stable. Nothing held predators back except running out of prey.
+
+**Decision.** A predator with a rival within `predator.crowdRadius` (120; its vision is 90) turns
+away from it instead of hunting that tick, using the prey's own `steerAway`. A crowd of predators
+spreads out and loses time, so each catches less the more of them there are (interference). A
+digesting predator still counts as a rival, so prey next to it are guarded from the others. 0 turns it
+off.
+
+**Measured** (Abundance, 3 predators added at tick 1,000, 10 seeds, 30k ticks):
+
+| crowdRadius | Prey extinct | Predators died out | Predators, peak / mean |
+| ----------- | ------------ | ------------------ | ---------------------- |
+| 0 (before)  | 2/10         | 7/10               | 37 / 12.7              |
+| 40          | 0/10         | 9/10               | 31 / 8.5               |
+| 80          | 0/10         | 8/10               | 32 / 7.9               |
+| **120**     | **0/10**     | **7/10**           | **28 / 7.9**           |
+| 160         | 0/10         | 5/10               | 23 / 8.5               |
+
+- **No more wipe-outs** at any distance. 120 rather than 160: the difference between them is within
+  the noise of 10 runs, and a smaller zone keeps more of the dish open to hunting.
+- In Balanced it changes nothing measurable: predators rarely get past 5 there, so they rarely meet.
+- **Predators still die out, but now for another reason: they lose the arms race.** Prey speed climbs
+  to 2.6–2.8, above the predators' fixed 2, and the predators starve among prey they cannot catch. In
+  the runs where they survived, prey speed stayed around 2.2–2.5. Predators that evolve are next.
+
+**Consequences.** Every run with two or more predators changes. A predator's search is now two
+scans (rivals, then prey); still plain scans, fine for tens of predators.

@@ -4,6 +4,8 @@
  * Deliberately simple for a first step:
  *   - every predator is the same (no genes: config.predator is all there is to one);
  *   - it hunts the nearest organism it can see, steering like an organism does (movement.ts);
+ *   - unless a rival is within config.predator.crowdRadius: then it turns away from it instead (D45), so
+ *     crowded predators spread out and catch less, and their numbers level off before the prey run out;
  *   - a catch removes the organism and feeds the predator, which then rests to digest;
  *   - it burns a flat upkeep every tick, and dies when it runs out of energy or grows old;
  *   - once grown up and well fed, it splits in two, like an organism but far more slowly (config.predator).
@@ -13,7 +15,7 @@
  */
 
 import { clamp } from './math.ts'
-import { moveForward, steerTowards } from './movement.ts'
+import { moveForward, steerAway, steerTowards } from './movement.ts'
 import type { Organism, World } from './world.ts'
 
 export interface Predator {
@@ -66,9 +68,13 @@ export function stepPredators(world: World): void {
     if (predator.restTicks > 0) {
       predator.restTicks--
     } else {
-      const prey = findNearestPrey(world, predator)
+      // A rival too close comes first: turn away from it rather than hunt (interference, D45).
+      const rival = params.crowdRadius > 0 ? findNearestPredator(world, predator.x, predator.y, params.crowdRadius, predator) : null
+      const prey = rival ? null : findNearestPrey(world, predator)
       let distance = params.speed
-      if (prey) {
+      if (rival) {
+        distance = steerAway(predator, rival.x, rival.y, params.speed, config.maxTurn)
+      } else if (prey) {
         distance = steerTowards(predator, prey.x, prey.y, params.speed, config.maxTurn)
       } else {
         predator.heading += rng.gaussian(0, config.wanderTurn)
@@ -117,13 +123,14 @@ function splitPredator(world: World, parent: Predator): Predator {
 
 /**
  * The nearest predator within `range` of (x, y), or null: what an organism flees (range = its vision ×
- * its caution). A plain scan, like
+ * its caution), or a predator's nearest rival (`except` = itself). A plain scan, like
  * findNearestPrey; with no predators it returns at once (and so changes nothing in a world without any).
  */
-export function findNearestPredator(world: World, x: number, y: number, range: number): Predator | null {
+export function findNearestPredator(world: World, x: number, y: number, range: number, except?: Predator): Predator | null {
   let best: Predator | null = null
   let bestDistance = range
   for (const predator of world.predators) {
+    if (predator === except) continue
     const d = Math.hypot(predator.x - x, predator.y - y)
     if (d <= bestDistance) {
       best = predator
